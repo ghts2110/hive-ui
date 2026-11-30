@@ -2,7 +2,7 @@
 // da voz não precisam ser recompilados para o runtime da janela.
 import {execFileSync, spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {constants, cpSync, existsSync, readFileSync, renameSync, rmSync, writeFileSync} from 'node:fs';
+import {constants, cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync} from 'node:fs';
 import {homedir} from 'node:os';
 import {createRequire} from 'node:module';
 import {dirname, join} from 'node:path';
@@ -22,10 +22,11 @@ function executavelDoHive(electron) {
 		const icone = readFileSync(join(pasta, 'icone', 'hive.icns'));
 		const id = `${readFileSync(join(dist, 'version'), 'utf8').trim()}-${createHash('sha1').update(icone).digest('hex').slice(0, 8)}`;
 		const raiz = join(process.env.XDG_CACHE_HOME || join(homedir(), '.cache'), 'hive-ui');
-		const destino = join(raiz, `Hive-${id}.app`);
+		const destino = join(raiz, `app-${id}`, 'Hive.app'); // o Dock usa o nome do .app como rótulo
 		const executavel = join(destino, 'Contents', 'MacOS', 'Electron');
 		if (existsSync(executavel)) return executavel;
-		temporario = `${destino}.${process.pid}.novo`;
+		temporario = join(raiz, `app-${id}`, `Hive.${process.pid}.novo`);
+		mkdirSync(dirname(destino), {recursive: true});
 		cpSync(join(dist, 'Electron.app'), temporario, {recursive: true, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE});
 		const plist = join(temporario, 'Contents', 'Info.plist');
 		const ajustar = (chave, valor) => execFileSync('/usr/libexec/PlistBuddy', ['-c', `Set :${chave} ${valor}`, plist]);
