@@ -238,16 +238,24 @@ new ResizeObserver(() => requestAnimationFrame(sizeTerminal)).observe($('termina
 window.addEventListener('focus', () => { document.title = 'Hive · seu espaço de trabalho'; });
 
 function modelChoices(id) {
-  const options = [{id: '', name: 'Padrão do agente', description: 'Usa a configuração atual do seu agente.'}];
+  const options = [];
   if (id === 'claude') options.push({id: 'fable', name: 'Fable', description: 'Alias do Claude · versão definida pelo agente.'}, {id: 'opus', name: 'Opus', description: 'Alias do Claude · versão definida pelo agente.'}, {id: 'sonnet', name: 'Sonnet', description: 'Alias do Claude · versão definida pelo agente.'}, {id: 'haiku', name: 'Haiku', description: 'Alias do Claude · versão definida pelo agente.'});
   else if (current()?.agente === id && current().modelo) options.push({id: current().modelo, name: current().modelo, description: 'Modelo identificado na conversa atual.'});
   return options;
 }
 function createOptions() {
   const select = $('create-model'); select.replaceChildren();
-  for (const option of modelChoices(selectedAgent)) { const node = el('option', '', option.name); node.value = option.id; select.append(node); }
+  const choices = modelChoices(selectedAgent);
+  const agent = state.agentes.find(a => a.id === selectedAgent);
+  const remembered = agent?.modelo || '';
+  // Um modelo lembrado que não é alias (ID digitado antes) continua disponível.
+  if (remembered && !choices.some(option => option.id === remembered)) choices.unshift({id: remembered, name: remembered});
+  for (const option of choices) { const node = el('option', '', option.name); node.value = option.id; select.append(node); }
   const other = el('option', '', 'Outro modelo…'); other.value = '__custom__'; select.append(other);
-  $('create-custom-model').hidden = true; $('create-custom-model').value = '';
+  // Sem modelo lembrado (Codex na primeira vez) o ID é digitado; vazio deixa o agente decidir.
+  select.value = remembered || '__custom__';
+  $('create-custom-model').hidden = select.value !== '__custom__'; $('create-custom-model').value = '';
+  if (agent?.aviso) $('create-error').textContent = agent.aviso;
 }
 function openCreate(agentId) {
   if (!state || !connected) return toast('Aguarde a conexão com o servidor local.');
@@ -259,7 +267,7 @@ function openCreate(agentId) {
     const radio = el('input'); radio.type = 'radio'; radio.name = 'agent'; radio.value = a.id; radio.checked = selectedAgent === a.id;
     const name = el('span'); name.append(el('strong', '', a.nome), el('small', '', a.instalado ? 'Disponível neste computador' : 'Instale para continuar'));
     label.append(radio, glyph(a.id, 'agent-choice-icon'), name, glyph('check', 'choice-check'));
-    radio.addEventListener('change', () => { selectedAgent = a.id; createOptions(); $('create-error').textContent = a.instalado ? '' : `${a.nome} não encontrado. Instale e faça login pelo terminal.`; });
+    radio.addEventListener('change', () => { selectedAgent = a.id; createOptions(); if (!a.instalado) $('create-error').textContent = `${a.nome} não encontrado. Instale e faça login pelo terminal.`; });
     $('agent-choices').append(label);
   }
   createOptions(); $('create-dialog').showModal(); $('create-submit').focus();
@@ -268,7 +276,7 @@ function openModel() {
   const c = current(); if (!c) return;
   modelSource = {...c}; $('model-options').replaceChildren(); $('custom-model').value = ''; $('model-error').textContent = '';
   for (const option of modelChoices(c.agente).filter(option => c.agente !== 'codex' || option.id)) {
-    const label = el('label', 'model-option'); const radio = el('input'); radio.type = 'radio'; radio.name = 'model'; radio.value = option.id; radio.checked = option.id === c.modelo || (c.agente === 'claude' && option.id && c.modelo?.toLowerCase().startsWith(option.id)) || (!c.modelo && option.id === '');
+    const label = el('label', 'model-option'); const radio = el('input'); radio.type = 'radio'; radio.name = 'model'; radio.value = option.id; radio.checked = option.id === c.modelo || (c.agente === 'claude' && option.id && c.modelo?.toLowerCase().startsWith(option.id)) || false;
     radio.addEventListener('change', () => { $('custom-model').value = ''; });
     const text = el('span'); text.append(el('strong', '', option.name), el('small', '', option.description)); label.append(radio, text); $('model-options').append(label);
   }
@@ -290,7 +298,9 @@ $('model-form').addEventListener('submit', async event => {
   if ($('model-submit').disabled) return;
   $('model-submit').disabled = true; $('model-error').textContent = '';
   try {
-    await api('action', {acao: 'modelo', id: modelSource.id, modelo: $('custom-model').value.trim() || document.querySelector('input[name=model]:checked')?.value || ''});
+    const chosen = $('custom-model').value.trim() || document.querySelector('input[name=model]:checked')?.value || '';
+    if (!chosen) throw new Error('Escolha um modelo ou informe um ID.');
+    await api('action', {acao: 'modelo', id: modelSource.id, modelo: chosen});
     $('model-dialog').close();
   } catch (error) { $('model-error').textContent = error.message; }
   finally { $('model-submit').disabled = false; }

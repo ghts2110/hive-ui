@@ -1,6 +1,7 @@
 // Operações sobre as conversas e o sidebar, usadas por ele e pelos atalhos do
 // tmux (sidebar/acao.js). `sidebar` é o id do pane do sidebar.
 import {execFileSync} from 'node:child_process';
+import {modeloInicial} from './lembrado.js';
 
 const conversa = new URL('../bin/conversa', import.meta.url).pathname;
 
@@ -71,6 +72,7 @@ export const temCodex = () => Boolean(caminhoCodex());
 
 export function criar(sidebar, ia = 'claude', modelo = '') {
 	if (!['claude', 'codex'].includes(ia)) throw new Error('Agente inválido.');
+	if (!modelo) modelo = modeloInicial(ia).modelo;
 	if (modelo && !/^[a-zA-Z0-9][a-zA-Z0-9._:/\[\]-]{0,199}$/.test(modelo)) throw new Error('Modelo inválido.');
 	const sessao = tmux('display', '-p', '-t', sidebar, '#{session_id}');
 	const atual = naTela(sidebar);

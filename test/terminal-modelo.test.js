@@ -26,7 +26,7 @@ for (const agente of ['claude', 'codex']) {
 		try {
 			const sidebar = tmux('-f', '/dev/null', 'new-session', '-d', '-s', 'teste', '-x', '150', '-y', '40',
 				'-e', `HIVE_ROOT=${root}`, '-e', `HIVE_NODE=${process.execPath}`, '-e', `HIVE_CLAUDE=${fake}`,
-				'-e', `HIVE_IA=${agente}`, '-e', 'HIVE_GUI=1', '-e', `PATH=${pasta}:${process.env.PATH}`,
+				'-e', `HIVE_IA=${agente}`, '-e', 'HIVE_GUI=1', '-e', `XDG_CACHE_HOME=${join(pasta, 'cache')}`, '-e', `PATH=${pasta}:${process.env.PATH}`,
 				'-P', '-F', '#{pane_id}', 'sleep', '300');
 			// O launcher procura o Codex pelo PATH; ambos usam a mesma TUI de teste.
 			await writeFile(join(pasta, 'codex'), await readFile(fake), {mode: 0o755});
