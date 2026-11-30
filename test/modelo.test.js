@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {validarModelo, validarDisponibilidade, validarVersao, trocarModelo, detectarModelo} from '../sidebar/modelo.js';
+import {validarModelo, validarDisponibilidade, validarVersao, trocarModelo, detectarModelo, mesmoModelo} from '../sidebar/modelo.js';
 
 test('aceita aliases e IDs dos dois agentes sem permitir comandos adicionais', () => {
 	for (const modelo of ['', 'opus', 'sonnet', 'gpt-6.1-sol', 'provider/model:version', 'opus[1m]']) {
@@ -109,4 +109,10 @@ test('versões sem o protocolo validado são recusadas antes de editar o rascunh
 	assert.throws(() => validarVersao('codex', ''), /0.167.0/);
 	assert.doesNotThrow(() => validarVersao('claude', 'Claude Code 2.1.311'));
 	assert.doesNotThrow(() => validarVersao('codex', 'codex-cli 0.167.0'));
+});
+
+test('reconhece o Fable como alias do modelo exibido no cabeçalho', () => {
+	assert.equal(detectarModelo('▝▜  Fable 5.2 · Claude Max', 'claude'), 'Fable 5.2');
+	assert.equal(mesmoModelo('Fable 5.2', 'fable'), true);
+	assert.equal(mesmoModelo('Sonnet 5.5', 'fable'), false);
 });

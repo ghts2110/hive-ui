@@ -30,7 +30,7 @@ export function mesmoModelo(atual, escolhido) {
 	if (!atual || !escolhido) return false;
 	const normalizar = valor => valor.toLowerCase().replace(/[^a-z0-9]/g, '');
 	return normalizar(atual) === normalizar(escolhido)
-		|| (['opus', 'sonnet', 'haiku'].includes(escolhido) && normalizar(atual).startsWith(escolhido));
+		|| (['opus', 'sonnet', 'haiku', 'fable'].includes(escolhido) && normalizar(atual).startsWith(escolhido));
 }
 
 export function confirmacaoModelo(tela, agente) {
