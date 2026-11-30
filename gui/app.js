@@ -239,7 +239,7 @@ window.addEventListener('focus', () => { document.title = 'Hive · seu espaço d
 
 function modelChoices(id) {
   const options = [{id: '', name: 'Padrão do agente', description: 'Usa a configuração atual do seu agente.'}];
-  if (id === 'claude') options.push({id: 'opus', name: 'Opus', description: 'Alias do Claude · versão definida pelo agente.'}, {id: 'sonnet', name: 'Sonnet', description: 'Alias do Claude · versão definida pelo agente.'}, {id: 'haiku', name: 'Haiku', description: 'Alias do Claude · versão definida pelo agente.'}, {id: 'fable', name: 'Fable', description: 'Alias do Claude · versão definida pelo agente.'});
+  if (id === 'claude') options.push({id: 'fable', name: 'Fable', description: 'Alias do Claude · versão definida pelo agente.'}, {id: 'opus', name: 'Opus', description: 'Alias do Claude · versão definida pelo agente.'}, {id: 'sonnet', name: 'Sonnet', description: 'Alias do Claude · versão definida pelo agente.'}, {id: 'haiku', name: 'Haiku', description: 'Alias do Claude · versão definida pelo agente.'});
   else if (current()?.agente === id && current().modelo) options.push({id: current().modelo, name: current().modelo, description: 'Modelo identificado na conversa atual.'});
   return options;
 }
