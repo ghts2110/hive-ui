@@ -1,7 +1,8 @@
 // O backend continua no Node do usuário: os módulos nativos do terminal e
 // da voz não precisam ser recompilados para o runtime da janela.
 import {execFileSync, spawn} from 'node:child_process';
-import {cpSync, existsSync, readFileSync, renameSync, rmSync, writeFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {constants, cpSync, existsSync, readFileSync, renameSync, rmSync, writeFileSync} from 'node:fs';
 import {homedir} from 'node:os';
 import {createRequire} from 'node:module';
 import {dirname, join} from 'node:path';
@@ -10,33 +11,38 @@ import {fileURLToPath} from 'node:url';
 const pasta = dirname(fileURLToPath(import.meta.url));
 
 // O Dock lê nome e ícone do Info.plist do .app, então o Electron "puro" aparece
-// como "Electron". No macOS usamos uma cópia (clone APFS, quase sem custo) com a
-// identidade do hive em ~/.cache/hive-ui, refeita quando a versão do Electron muda.
+// como "Electron". No macOS usamos uma cópia com a identidade do hive em
+// ~/.cache/hive-ui, uma por versão do Electron e conteúdo do ícone: nunca é
+// sobrescrita, então instâncias abertas e aberturas simultâneas não se atrapalham.
 function executavelDoHive(electron) {
 	if (process.platform !== 'darwin') return electron;
+	let temporario;
 	try {
-		const origem = join(dirname(electron), '..', '..');
-		const versao = readFileSync(join(dirname(electron), '..', '..', '..', 'version'), 'utf8').trim();
+		const dist = join(dirname(electron), '..', '..', '..');
+		const icone = readFileSync(join(pasta, 'icone', 'hive.icns'));
+		const id = `${readFileSync(join(dist, 'version'), 'utf8').trim()}-${createHash('sha1').update(icone).digest('hex').slice(0, 8)}`;
 		const raiz = join(process.env.XDG_CACHE_HOME || join(homedir(), '.cache'), 'hive-ui');
-		const destino = join(raiz, 'Hive.app');
-		const marca = join(raiz, 'Hive.app.versao');
+		const destino = join(raiz, `Hive-${id}.app`);
 		const executavel = join(destino, 'Contents', 'MacOS', 'Electron');
-		if (existsSync(executavel) && existsSync(marca) && readFileSync(marca, 'utf8') === `${versao}:2`) return executavel;
-		const temporario = `${destino}.novo`;
-		rmSync(temporario, {recursive: true, force: true});
-		cpSync(origem, temporario, {recursive: true, verbatimSymlinks: true, mode: 1});
+		if (existsSync(executavel)) return executavel;
+		temporario = `${destino}.${process.pid}.novo`;
+		cpSync(join(dist, 'Electron.app'), temporario, {recursive: true, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE});
 		const plist = join(temporario, 'Contents', 'Info.plist');
 		const ajustar = (chave, valor) => execFileSync('/usr/libexec/PlistBuddy', ['-c', `Set :${chave} ${valor}`, plist]);
 		ajustar('CFBundleName', 'Hive'); ajustar('CFBundleDisplayName', 'Hive');
 		ajustar('CFBundleIdentifier', 'com.hive-ui.app'); ajustar('CFBundleIconFile', 'hive.icns');
-		cpSync(join(pasta, 'icone', 'hive.icns'), join(temporario, 'Contents', 'Resources', 'hive.icns'));
+		writeFileSync(join(temporario, 'Contents', 'Resources', 'hive.icns'), icone);
 		// Alterar o Info.plist invalida a assinatura original; o macOS em Apple Silicon exige uma válida.
 		execFileSync('codesign', ['--force', '--deep', '--sign', '-', temporario], {stdio: 'ignore'});
-		rmSync(destino, {recursive: true, force: true});
-		renameSync(temporario, destino);
-		writeFileSync(marca, `${versao}:2`);
+		try { renameSync(temporario, destino); }
+		catch (erro) { if (!existsSync(executavel)) throw erro; } // outra instância terminou antes
+		rmSync(temporario, {recursive: true, force: true});
 		return executavel;
-	} catch { return electron; }
+	} catch (erro) {
+		if (temporario) rmSync(temporario, {recursive: true, force: true});
+		console.error(`hive: ícone do Dock indisponível (${erro.message}).`);
+		return electron;
+	}
 }
 // Só o supervisor pertence à sessão independente. O launcher aguarda a
 // confirmação da janela pelo IPC e então devolve o prompt.
