@@ -97,7 +97,7 @@ function Cabecalho() {
 	};
 	const opcoes = estado.ia === 'codex'
 		? [...(estado.modelo ? [{nome: estado.modelo, id: estado.modelo}] : []), {nome: 'Outro ID…', id: null}]
-		: [{nome: 'Padrão', id: ''}, {nome: 'Opus', id: 'opus'}, {nome: 'Sonnet', id: 'sonnet'}, {nome: 'Haiku', id: 'haiku'}, {nome: 'Outro ID…', id: null}];
+		: [{nome: 'Padrão', id: ''}, {nome: 'Opus', id: 'opus'}, {nome: 'Sonnet', id: 'sonnet'}, {nome: 'Haiku', id: 'haiku'}, {nome: 'Fable', id: 'fable'}, {nome: 'Outro ID…', id: null}];
 	const escolher = () => { setOpcao(0); setModelo(''); setErro(''); setMenu('lista'); };
 	const trocar = async escolhido => {
 		if (trocando) return;
