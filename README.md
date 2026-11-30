@@ -107,7 +107,7 @@ O status vem dos hooks de cada agente, passados só para a conversa aberta pelo 
 
 O cabeçalho mostra o agente, a versão, o plano, a pasta e o modelo em uso. Sem informação do agente, o modelo fica em "Identificando…": nada é presumido.
 
-O botão de modelo abre a troca **na mesma conversa**, preservando histórico, título, pasta e rascunho. No Claude, as opções são Padrão, Opus, Sonnet, Haiku, Fable ou outro ID; no Codex, o modelo identificado ou outro ID. As opções são aliases, sem presumir versões ou disponibilidade na conta. Aguarde a resposta ou resolva a interação pendente antes de trocar; falhas aparecem no seletor, e o cabeçalho só muda depois da confirmação do agente.
+O botão de modelo abre a troca **na mesma conversa**, preservando histórico, título, pasta e rascunho. No Claude, as opções são Fable, Opus, Sonnet, Haiku ou outro ID; no Codex, o modelo identificado ou outro ID. As opções são aliases, sem presumir versões ou disponibilidade na conta. O hive lembra a última escolha de cada agente (Claude e Codex separados) e abre as novas conversas com ela; sem escolha anterior, o Claude abre no Haiku, o mais barato. Aguarde a resposta ou resolva a interação pendente antes de trocar; falhas aparecem no seletor, e o cabeçalho só muda depois da confirmação do agente.
 
 ![Troca de modelo na conversa atual](docs/gui-modelo.png)
 

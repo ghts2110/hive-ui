@@ -26,7 +26,7 @@ if (process.argv[2] === 'app-server') {
 }
 `;
 	for (const agent of ['claude', 'codex']) await writeFile(join(pasta, 'bin', agent), fake, {mode: 0o755});
-	servidor = spawn(process.execPath, [join(root, 'gui/server.js')], {cwd: pasta, env: {...process.env, PATH: `${join(pasta, 'bin')}:${process.env.PATH}`, HIVE_GUI_NO_OPEN: '1', HIVE_GUI_PORT: '0'}, stdio: ['ignore', 'pipe', 'pipe']});
+	servidor = spawn(process.execPath, [join(root, 'gui/server.js')], {cwd: pasta, env: {...process.env, XDG_CACHE_HOME: join(pasta, 'cache'), PATH: `${join(pasta, 'bin')}:${process.env.PATH}`, HIVE_GUI_NO_OPEN: '1', HIVE_GUI_PORT: '0'}, stdio: ['ignore', 'pipe', 'pipe']});
 	let stdout = ''; let stderr = '';
 	servidor.stderr.on('data', data => { stderr += data; });
 	link = await new Promise((resolve, reject) => {

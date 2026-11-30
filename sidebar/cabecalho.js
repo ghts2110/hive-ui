@@ -5,6 +5,7 @@ import {render, Box, Text, useInput, useStdout} from 'ink';
 import {execFileSync} from 'node:child_process';
 import {naTela, tmux, caminhoCodex} from './conversas.js';
 import {trocarModelo, detectarModelo} from './modelo.js';
+import {lembrar} from './lembrado.js';
 
 const h = React.createElement;
 const apagado = '#6b7280';
@@ -97,7 +98,7 @@ function Cabecalho() {
 	};
 	const opcoes = estado.ia === 'codex'
 		? [...(estado.modelo ? [{nome: estado.modelo, id: estado.modelo}] : []), {nome: 'Outro ID…', id: null}]
-		: [{nome: 'Padrão', id: ''}, {nome: 'Fable', id: 'fable'}, {nome: 'Opus', id: 'opus'}, {nome: 'Sonnet', id: 'sonnet'}, {nome: 'Haiku', id: 'haiku'}, {nome: 'Outro ID…', id: null}];
+		: [{nome: 'Fable', id: 'fable'}, {nome: 'Opus', id: 'opus'}, {nome: 'Sonnet', id: 'sonnet'}, {nome: 'Haiku', id: 'haiku'}, {nome: 'Outro ID…', id: null}];
 	const escolher = () => { setOpcao(0); setModelo(''); setErro(''); setMenu('lista'); };
 	const trocar = async escolhido => {
 		if (trocando) return;
@@ -105,6 +106,7 @@ function Cabecalho() {
 		setTrocando(true);
 		try {
 			await trocarModelo({pane: estado.id, agente: estado.ia, modelo: escolhido, tmux});
+			lembrar(estado.ia, escolhido);
 			setMenu(null); setErro('');
 		} catch (erro) {
 			// A troca passa o foco ao agente e fecha o menu; espera o foco voltar
@@ -147,7 +149,7 @@ function Cabecalho() {
 			}
 			if (key.escape || (key.ctrl && input === 'c')) return voltar();
 			if (menu === 'modelo') {
-				if (key.return) return trocar(modelo.trim());
+				if (key.return) return modelo.trim() ? trocar(modelo.trim()) : undefined;
 				if (key.backspace || key.delete) setModelo(m => m.slice(0, -1));
 				else if (!key.ctrl && !key.meta) setModelo(m => (m + input.replace(/[^a-zA-Z0-9._:/\[\]-]/g, '')).slice(0, 200));
 				return;
@@ -174,7 +176,7 @@ function Cabecalho() {
 	else if (menu === 'modelo') linhas = [
 		linha(1, ` Trocar modelo · ${agente.nome}`, {color: destaque, bold: true}),
 		linha(2, ` ID: ${modelo}▏`, {color: destaque}),
-		linha(3, erro || (trocando ? ' Trocando modelo…' : ' enter trocar · vazio usa padrão · esc cancelar'), {color: erro ? '#dc2626' : apagado}),
+		linha(3, erro || (trocando ? ' Trocando modelo…' : ' enter trocar · esc cancelar'), {color: erro ? '#dc2626' : apagado}),
 	];
 	else linhas = [
 		h(Box, {key: 1, justifyContent: 'space-between', paddingX: 1},

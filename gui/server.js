@@ -12,6 +12,7 @@ import {WebSocketServer} from 'ws';
 import * as pty from 'node-pty';
 import {topico} from '../sidebar/conversas.js';
 import {trocarModelo, detectarModelo} from '../sidebar/modelo.js';
+import {modeloInicial, lembrar} from '../sidebar/lembrado.js';
 import * as voz from '../sidebar/voz.js';
 import {interrompeLeitura} from './entrada.js';
 import {Ditado, comoResolver} from '../sidebar/ditado.js';
@@ -131,6 +132,7 @@ async function criar({agente, modelo = '', pasta}) {
 		'-e', `HIVE_CLAUDE=${agentes.claude.caminho}`, '-e', `HIVE_IA=${agente}`, '-e', `HIVE_MODELO=${modelo}`,
 		'-P', '-F', '#{pane_id}', '--', join(root, 'bin/conversa'));
 	tmux('set', '-p', '-t', pane, '@ia', agente);
+	lembrar(agente, modelo);
 	conversas.set(id, {id, pane, agente, pasta, modelo, titulo: 'Nova conversa', status: '', desde: 0, novo: false});
 	selecionar(id);
 	return id;
@@ -138,7 +140,7 @@ async function criar({agente, modelo = '', pasta}) {
 
 function estado() {
 	return {ativa, pasta: pastaInicial, conversas: [...conversas.values()].map(({transcript, pane, ...item}) => item),
-		agentes: Object.values(agentes).map(({caminho, ...item}) => ({...item, instalado: Boolean(caminho)})),
+		agentes: Object.values(agentes).map(({caminho, ...item}) => ({...item, instalado: Boolean(caminho), ...modeloInicial(item.id)})),
 		voz: {ligada: Boolean(leitor), preparando: buscandoVoz, falando}, microfone, aviso};
 }
 function atualizar() {
@@ -227,6 +229,7 @@ const servidor = createServer(async (req, res) => {
 				const c = conversas.get(dados.id);
 				if (!c) throw new Error('Conversa encerrada.');
 				c.modelo = await trocarModelo({pane: c.pane, agente: c.agente, modelo: dados.modelo, tmux});
+				lembrar(c.agente, dados.modelo);
 			}
 			else if (dados.acao === 'selecionar') selecionar(dados.id);
 			else if (dados.acao === 'fechar') {
