@@ -13,12 +13,13 @@ test('aceita aliases e IDs dos dois agentes sem permitir comandos adicionais', (
 	}
 });
 
-function sessao(agente, {falha = false, status = ''} = {}) {
+function sessao(agente, {falha = false, status = '', dialogo = false} = {}) {
 	const comandos = [];
 	const opcoes = new Map([['@modelo_bridge', '1'], ['@agente_versao', '9.9.9'], ['@modelo', 'anterior'], ['@status', status]]);
 	let tela = agente === 'claude' ? '❯ rascunho\n────────────────\n' : '› rascunho\n';
 	let rascunho = 'texto\ncom várias linhas e acentos';
 	let editor = 0;
+	let confirmando = false;
 	const tmux = (...args) => {
 		if (args.includes(';')) {
 			let grupo = [];
@@ -46,7 +47,13 @@ function sessao(agente, {falha = false, status = ''} = {}) {
 				writeFileSync(join(pasta, 'restaurado'), '');
 			}
 		}
-		if (args[0] === 'send-keys' && args.at(-1) === 'Enter') {
+		if (args[0] === 'send-keys' && args.at(-1) === 'Enter' && dialogo && !confirmando) {
+			confirmando = true;
+			tela = 'Switch model?\n  Yes, switch\n  No\n';
+			setTimeout(() => { tela = 'Set model to Sonnet 5.5 and saved as your default for new sessions'; }, 300);
+			return '';
+		}
+		if (args[0] === 'send-keys' && args.at(-1) === 'Enter' && !(dialogo && tela.includes('Switch model?'))) {
 			tela = falha ? "Model 'indisponivel' is unavailable"
 				: agente === 'claude' ? 'Set model to Sonnet 5.5 and saved as your default for new sessions'
 				: 'Model changed to gpt-6.1-sol low for this session only';
@@ -80,6 +87,19 @@ for (const agente of ['claude', 'codex']) {
 		assert.equal(s.comandos.some(args => args[0] === 'send-keys'), false);
 	});
 }
+
+test('claude: libera a entrada do pane quando abre o diálogo "Switch model?"', async () => {
+	const s = sessao('claude', {dialogo: true});
+	const resultado = await trocarModelo({pane: '%42', agente: 'claude', modelo: 'sonnet', tmux: s.tmux});
+	assert.match(resultado, /Sonnet/);
+	const enter = s.comandos.findIndex(args => args[0] === 'send-keys' && args.at(-1) === 'Enter');
+	const restaurar = s.comandos.findIndex((args, i) => i > enter && args[0] === 'send-keys' && args.at(-1) === 'C-g');
+	// Depois do Enter o enviar() rebloqueia (-d); o pane precisa ser liberado (-e) antes de restaurar.
+	// Liberação avulsa: o -e do enviar() vem sempre seguido de send-keys.
+	const liberou = s.comandos.findIndex((args, i) => i > enter + 1 && args[0] === 'select-pane' && args[1] === '-e' && s.comandos[i + 1]?.[0] !== 'send-keys');
+	assert.ok(liberou > enter && liberou < restaurar, 'entrada liberada enquanto o diálogo está aberto');
+	assert.equal(s.rascunho(), 'texto\ncom várias linhas e acentos');
+});
 
 test('identifica o modelo informado pelos cabeçalhos das versões instaladas', () => {
 	assert.equal(detectarModelo('  GPT-6.1-Sol low · ~/projeto', 'codex'), 'gpt-6.1-sol');

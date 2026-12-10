@@ -47,13 +47,12 @@ export function detectarModelo(tela, agente) {
 }
 
 const existe = async arquivo => { try { await access(arquivo); return true; } catch { return false; } };
-async function aguardar(verificar, mensagem) {
-	const limite = Date.now() + 6000;
+async function aguardar(verificar, mensagem, prazo = {ate: Date.now() + 6000}) {
 	do {
 		const resultado = await verificar();
 		if (resultado) return resultado;
 		await pausa(80);
-	} while (Date.now() < limite);
+	} while (Date.now() < prazo.ate);
 	throw new Error(mensagem);
 }
 
@@ -88,6 +87,7 @@ export async function trocarModelo({pane, agente, modelo, tmux}) {
 	catch (erro) { trocas.delete(pane); throw erro; }
 	let restaurado = false;
 	let preparado = false;
+	let dialogoAberto = false;
 	let erroOriginal;
 	try {
 		await writeFile(join(pasta, 'pedido.json'), JSON.stringify({modelo}), {mode: 0o600});
@@ -100,8 +100,27 @@ export async function trocarModelo({pane, agente, modelo, tmux}) {
 		await aguardar(() => tela().includes(comando), 'O agente não preparou o comando de modelo.');
 		validarDisponibilidade(consultar('@status'));
 		enviar('Enter');
+		// O Claude pode abrir "Switch model?" antes de aplicar a troca. Com a
+		// entrada bloqueada o diálogo ficaria mudo: libera o pane e espera a resposta.
+		// Só o rodapé conta: o texto do diálogo fica no scrollback depois de fechado.
+		const dialogoVisivel = texto => /Switch model\?/.test(texto.trimEnd().split('\n').slice(-15).join('\n'));
+		const prazo = {ate: Date.now() + 6000};
 		const confirmado = await aguardar(() => {
 			const atual = tela();
+			if (dialogoVisivel(atual)) {
+				if (!dialogoAberto) {
+					dialogoAberto = true;
+					tmux('select-pane', '-e', '-t', pane, ';', 'select-pane', '-t', pane);
+				}
+				prazo.ate = Date.now() + 120000;
+				return;
+			}
+			if (dialogoAberto) {
+				// Diálogo fechado: rebloqueia a entrada e dá um instante para a confirmação (No cai no erro).
+				dialogoAberto = false;
+				tmux('select-pane', '-d', '-t', pane);
+				prazo.ate = Date.now() + 3000;
+			}
 			const valor = confirmacaoModelo(atual, agente);
 			if (valor && valor !== confirmacaoModelo(antes, agente)) return valor;
 			// Só vale erro novo: mensagens de tentativas anteriores continuam no scrollback.
@@ -109,7 +128,7 @@ export async function trocarModelo({pane, agente, modelo, tmux}) {
 			if (erros(atual) > erros(antes)) {
 				throw new Error('Modelo inválido ou indisponível. Confira a mensagem do agente no terminal.');
 			}
-		}, 'O agente não confirmou a troca. Confira o erro no terminal; nenhuma conversa foi criada.');
+		}, 'O agente não confirmou a troca. Confira o erro no terminal; nenhuma conversa foi criada.', prazo);
 		tmux('set', '-p', '-t', pane, '@modelo', confirmado);
 		return confirmado;
 	} catch (erro) {
@@ -118,6 +137,7 @@ export async function trocarModelo({pane, agente, modelo, tmux}) {
 	} finally {
 		let falhaRestauracao;
 		try {
+			if (dialogoAberto) throw new Error('diálogo aberto');
 			if (preparado || await existe(join(pasta, 'preparado'))) {
 				enviar('C-g');
 				await aguardar(() => existe(join(pasta, 'restaurado')), `Não foi possível restaurar o rascunho automaticamente. Ele está salvo em ${join(pasta, 'rascunho')}.`);
