@@ -369,9 +369,10 @@ servidor.on('upgrade', (req, conexao, head) => {
 ws.on('connection', (cliente, id) => {
 	let terminal;
 	try {
-		// Numa sessão compartilhada, o terminal mostra o pane da conversa clicada, não o que já estava ativo.
-		const externa = conversas.get(id);
-		if (externa?.externa) { tmux('select-window', '-t', externa.pane); tmux('select-pane', '-t', externa.pane); }
+		// O terminal mostra o pane da conversa clicada, não o que já estava ativo: numa sessão
+		// compartilhada, ou quando um orquestrador abre outra janela (ex.: review do Codex) na sessão.
+		const alvo = conversas.get(id);
+		tmux('select-window', '-t', alvo.pane); tmux('select-pane', '-t', alvo.pane);
 		const ambiente = {...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor'};
 		delete ambiente.TMUX;
 		terminal = pty.spawn('tmux', ['-L', socket, 'attach-session', '-t', `=${conversas.get(id).sessao || id}`], {name: 'xterm-256color', cols: 110, rows: 32, env: ambiente, cwd: pastaInicial});
