@@ -355,18 +355,28 @@ test('engrenagem liga a orquestração no repositório e o fluxo mostra os agent
 	await page.locator('.flow-node', {hasText: 'Revisa'}).click();
 	await expect(page.locator('#agent-name')).toHaveText('Codex');
 	await expect(page.locator('.flow-node.active')).toContainText('Revisa');
-	// Altura: arrastar a borda muda a trilha; o X fecha e a engrenagem reabre.
+	// Altura: mínimo = um card inteiro, máximo = a coluna mais alta (aqui, uma só); nunca corta card nem sobra espaço.
 	const trilha = page.locator('#flow-track');
-	const alturaInicial = (await trilha.boundingBox()).height;
 	const borda = await page.locator('#flow-resize').boundingBox();
+	const card = Math.max(...await page.locator('.flow-node').evaluateAll(els => els.map(e => e.getBoundingClientRect().height)));
 	await page.mouse.move(borda.x + borda.width / 2, borda.y + borda.height / 2); await page.mouse.down();
-	await page.mouse.move(borda.x + borda.width / 2, borda.y + borda.height / 2 - 60, {steps: 5}); await page.mouse.up();
-	expect((await trilha.boundingBox()).height).toBeLessThan(alturaInicial);
-	expect(await trilha.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+	await page.mouse.move(borda.x + borda.width / 2, borda.y + borda.height / 2 - 200, {steps: 5}); await page.mouse.up();
+	expect(Math.abs((await trilha.boundingBox()).height - card)).toBeLessThan(5);
+	const b2 = await page.locator('#flow-resize').boundingBox();
+	await page.mouse.move(b2.x + b2.width / 2, b2.y + b2.height / 2); await page.mouse.down();
+	await page.mouse.move(b2.x + b2.width / 2, b2.y + b2.height / 2 + 300, {steps: 5}); await page.mouse.up();
+	expect((await trilha.boundingBox()).height).toBeLessThan(card + 8);
+	// Card e seta centralizados no mesmo eixo horizontal.
+	const centros = await page.locator('.flow-node, .flow-link').evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; }));
+	expect(Math.max(...centros) - Math.min(...centros)).toBeLessThan(2);
 	await page.screenshot({path: process.env.HIVE_SHOT || 'test-results/orquestracao.png'});
 	await page.locator('#flow-close').click();
 	await expect(page.locator('#flow')).toBeHidden();
 	await page.locator('#settings').click(); await expect(page.locator('#flow')).toBeVisible(); await page.keyboard.press('Escape');
+	// Voltar para uma conversa comum: o painel da orquestração some, mesmo com ela aberta antes.
+	await page.locator('.conversation-card').filter({hasNotText: 'Agente'}).first().click();
+	await expect(page.locator('#flow')).toBeHidden();
+	await page.screenshot({path: process.env.HIVE_SHOT2 || 'test-results/conversa-comum.png'});
 	for (const nome of ['orq-planeja', 'orq-executa', 'orq-revisa']) tmux('kill-session', '-t', `=${nome}`);
 	await expect(page.locator('#flow')).toBeHidden();
 	await expect(page.locator('.conversation-card')).toHaveCount(antes);

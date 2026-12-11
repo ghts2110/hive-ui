@@ -118,7 +118,7 @@ function renderFlow() {
     }
     inner.append(column);
   });
-  track.scrollLeft = rolagem; track.scrollTop = rolagemY; if (foco) track.querySelector(`[data-id="${CSS.escape(foco)}"]`)?.focus({preventScroll: true});
+  limitesFlow(); track.scrollLeft = rolagem; track.scrollTop = rolagemY; if (foco) track.querySelector(`[data-id="${CSS.escape(foco)}"]`)?.focus({preventScroll: true});
 }
 let alertKey = '';
 function switchButton(label, checked, onToggle) {
@@ -395,7 +395,15 @@ $('alert-dialog').addEventListener('cancel', event => event.preventDefault());
 $('settings').onclick = () => { $('settings-error').textContent = ''; if (flowFechados.delete(flowRaiz)) renderFlow(); $('settings-dialog').showModal(); };
 $('flow-close').onclick = () => { if (flowRaiz) flowFechados.add(flowRaiz); $('flow').hidden = true; $('settings').focus(); };
 // Altura do painel: arrastar a borda de baixo (ou setas com a borda focada); menor que os cards, a trilha rola.
-const setFlowHeight = h => { $('flow-track').style.height = `${Math.round(Math.min(window.innerHeight * 0.7, Math.max(32, h)))}px`; };
+// Mínimo: o card mais alto inteiro (nunca corta no meio). Máximo: a coluna mais alta, sem espaço sobrando.
+function limitesFlow() {
+  const track = $('flow-track'), cards = [...track.querySelectorAll('.flow-node')]; if (!cards.length || !track.offsetHeight && !track.getClientRects().length) return null; // oculto: cards medem 0
+  const min = Math.ceil(Math.max(...cards.map(c => c.getBoundingClientRect().height))) + 2 + (track.offsetHeight - track.clientHeight); // + padding e barra de rolagem horizontal track.style.setProperty('--flow-min', `${min}px`);
+  const max = Math.max(min, Math.min(window.innerHeight * 0.7, Math.ceil(Math.max(...[...track.querySelectorAll('.flow-col')].map(c => c.getBoundingClientRect().height))) + 2));
+  if (track.style.height) track.style.height = `${Math.round(Math.min(max, Math.max(min, parseFloat(track.style.height))))}px`;
+  return {min, max};
+}
+const setFlowHeight = h => { const l = limitesFlow(); if (l) $('flow-track').style.height = `${Math.round(Math.min(l.max, Math.max(l.min, h)))}px`; };
 let arrastando = null;
 $('flow-resize').addEventListener('pointerdown', event => {
   if (arrastando !== null) return; event.preventDefault(); const handle = event.currentTarget; handle.setPointerCapture(event.pointerId); arrastando = event.pointerId;
