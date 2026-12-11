@@ -21,7 +21,10 @@
 .flow-node:hover{border-color:#4b6575;background:#18242d}
 .flow-node.active{border-color:var(--cyan);box-shadow:0 0 0 1px #35d8df33,0 0 18px #35d8df14}
 .flow-avatar{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:#1b2b35;color:var(--cyan);grid-row:span 2}
-.flow-avatar.codex{color:var(--orange)}
+.flow-avatar.claude{color:#f0716b}
+.flow-avatar.codex{color:#6ea0ff}
+.flow-node.claude.active{border-color:#f0716b;box-shadow:0 0 0 1px #f0716b33,0 0 18px #f0716b14}
+.flow-node.codex.active{border-color:#6ea0ff;box-shadow:0 0 0 1px #6ea0ff33,0 0 18px #6ea0ff14}
 .flow-text{display:flex;flex-direction:column;min-width:0}.flow-text strong{font-size:12px}.flow-text small{font-size:10px;color:#7f95a2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .flow-status{grid-column:2;display:flex;align-items:center;gap:6px;font-size:10px;color:#8ea2b0}.flow-status time{margin-left:auto;font-variant-numeric:tabular-nums}
 .flow-link{color:#4b6575;display:grid;place-items:center;padding:0 2px}.flow-link.busy{color:#e8bb65;animation:pulse 1.4s infinite}
