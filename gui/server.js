@@ -220,7 +220,7 @@ function estado() {
 function atualizar() {
 	if (finalizando) return;
 	try {
-		const panes = new Map(tmux('list-panes', '-a', '-F', '#{pane_id}\t#{pane_current_path}\t#{@modelo}\t#{@status}\t#{@desde}\t#{@novo}\t#{@titulo}\t#{pane_title}\t#{@topico_velho}\t#{@transcript}\t#{@linhas}\t#{@uso}\t#{@enviadas}\t#{session_name}\t#{@conversa}\t#{@ia}\t#{@papel}\t#{@de}').split('\n').map(l => { const [id, ...dados] = l.split('\t'); return [id, dados]; }));
+		const panes = new Map(tmux('list-panes', '-a', '-F', '#{pane_id}\t#{pane_current_path}\t#{@modelo}\t#{@status}\t#{@desde}\t#{@novo}\t#{@titulo}\t#{pane_title}\t#{@topico_velho}\t#{@transcript}\t#{@linhas}\t#{@uso}\t#{@enviadas}\t#{session_name}\t#{@conversa}\t#{@ia}\t#{@papel}\t#{@de}\t#{@modelo_bridge}').split('\n').map(l => { const [id, ...dados] = l.split('\t'); return [id, dados]; }));
 		// Agentes abertos por um orquestrador (ver README): panes marcados com
 		// @conversa que o hive não criou entram na lista, já antes da leitura
 		// abaixo, para nascerem com status, título e modelo.
@@ -234,8 +234,10 @@ function atualizar() {
 			const dados = panes.get(c.pane);
 			if (!dados) { conversas.delete(id); continue; }
 			const [pasta, modelo, status, desde, novo, titulo, painel, velho, transcript, linhas] = dados;
+			// Pane marcado por um orquestrador (sem o @modelo_bridge do bin/conversa): o
+			// @titulo que ele definiu vale mais que o título do terminal.
 			Object.assign(c, {pasta, modelo: modelo || c.modelo, status, desde: Number(desde) || 0, novo: novo === '1',
-				titulo: (topico(painel, c.agente) !== topico(velho, c.agente) && topico(painel, c.agente)) || titulo || 'Nova conversa', transcript,
+				titulo: (!dados[17] && titulo) || (topico(painel, c.agente) !== topico(velho, c.agente) && topico(painel, c.agente)) || titulo || 'Nova conversa', transcript,
 				linhas: linhas ? linhas.split(' ').map(Number) : null, papel: orquestracao.papel(dados[15]), deRaw: dados[16]});
 			if (id === ativa) {
 				leitor?.seguir(transcript);
