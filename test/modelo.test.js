@@ -50,7 +50,11 @@ function sessao(agente, {falha = false, status = '', dialogo = false} = {}) {
 		if (args[0] === 'send-keys' && args.at(-1) === 'Enter' && dialogo && !confirmando) {
 			confirmando = true;
 			tela = 'Switch model?\n  Yes, switch\n  No\n';
-			setTimeout(() => { tela = 'Set model to Sonnet 5.5 and saved as your default for new sessions'; }, 300);
+			if (dialogo === 'teimoso') setTimeout(() => { tela = 'Set model to Sonnet 5.5 and saved as your default for new sessions'; }, 2200);
+			return '';
+		}
+		if (args[0] === 'send-keys' && args.at(-1) === 'Enter' && dialogo === true && tela.includes('Switch model?')) {
+			tela = 'Set model to Sonnet 5.5 and saved as your default for new sessions';
 			return '';
 		}
 		if (args[0] === 'send-keys' && args.at(-1) === 'Enter' && !(dialogo && tela.includes('Switch model?'))) {
@@ -88,8 +92,16 @@ for (const agente of ['claude', 'codex']) {
 	});
 }
 
-test('claude: libera a entrada do pane quando abre o diálogo "Switch model?"', async () => {
+test('claude: responde "Yes" ao diálogo "Switch model?" sem liberar o pane', async () => {
 	const s = sessao('claude', {dialogo: true});
+	const resultado = await trocarModelo({pane: '%42', agente: 'claude', modelo: 'sonnet', tmux: s.tmux});
+	assert.match(resultado, /Sonnet/);
+	assert.equal(s.comandos.filter(args => args[0] === 'send-keys' && args.at(-1) === 'Enter').length, 2);
+	assert.equal(s.rascunho(), 'texto\ncom várias linhas e acentos');
+});
+
+test('claude: libera a entrada do pane se o diálogo "Switch model?" persistir', async () => {
+	const s = sessao('claude', {dialogo: 'teimoso'});
 	const resultado = await trocarModelo({pane: '%42', agente: 'claude', modelo: 'sonnet', tmux: s.tmux});
 	assert.match(resultado, /Sonnet/);
 	const enter = s.comandos.findIndex(args => args[0] === 'send-keys' && args.at(-1) === 'Enter');

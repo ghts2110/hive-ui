@@ -107,6 +107,7 @@ export async function trocarModelo({pane, agente, modelo, tmux}) {
 			&& /Switch model\?[\s\S]*\bYes\b[\s\S]*\bNo\b/.test(tmux('capture-pane', '-p', '-t', pane));
 		const prazo = {ate: Date.now() + 6000};
 		let dialogoVisto = false;
+		let confirmouDialogo = 0;
 		const confirmado = await aguardar(() => {
 			const atual = tela();
 			const valor = confirmacaoModelo(atual, agente);
@@ -115,6 +116,14 @@ export async function trocarModelo({pane, agente, modelo, tmux}) {
 				return valor;
 			}
 			if (dialogoVisivel()) {
+				// A escolha no sidebar já é a confirmação: responde "Yes, switch" (foco padrão).
+				// Se o diálogo persistir, cai no caminho manual abaixo.
+				if (!confirmouDialogo) {
+					confirmouDialogo = Date.now();
+					enviar('Enter');
+					return;
+				}
+				if (!dialogoAberto && Date.now() - confirmouDialogo < 1500) return;
 				if (!dialogoAberto) {
 					dialogoAberto = true;
 					tmux('select-pane', '-e', '-t', pane, ';', 'select-pane', '-t', pane);
