@@ -47,13 +47,12 @@ export function detectarModelo(tela, agente) {
 }
 
 const existe = async arquivo => { try { await access(arquivo); return true; } catch { return false; } };
-async function aguardar(verificar, mensagem) {
-	const limite = Date.now() + 6000;
+async function aguardar(verificar, mensagem, prazo = {ate: Date.now() + 6000}) {
 	do {
 		const resultado = await verificar();
 		if (resultado) return resultado;
 		await pausa(80);
-	} while (Date.now() < limite);
+	} while (Date.now() < prazo.ate);
 	throw new Error(mensagem);
 }
 
@@ -88,6 +87,7 @@ export async function trocarModelo({pane, agente, modelo, tmux}) {
 	catch (erro) { trocas.delete(pane); throw erro; }
 	let restaurado = false;
 	let preparado = false;
+	let dialogoAberto = false;
 	let erroOriginal;
 	try {
 		await writeFile(join(pasta, 'pedido.json'), JSON.stringify({modelo}), {mode: 0o600});
@@ -100,24 +100,53 @@ export async function trocarModelo({pane, agente, modelo, tmux}) {
 		await aguardar(() => tela().includes(comando), 'O agente não preparou o comando de modelo.');
 		validarDisponibilidade(consultar('@status'));
 		enviar('Enter');
+		// O Claude pode abrir "Switch model?" antes de aplicar a troca. Com a
+		// entrada bloqueada o diálogo ficaria mudo: libera o pane e espera a resposta.
+		// Só vale o diálogo completo (título e opções) na área visível: o texto fica no scrollback depois de fechado.
+		const dialogoVisivel = () => agente === 'claude'
+			&& /Switch model\?[\s\S]*\bYes\b[\s\S]*\bNo\b/.test(tmux('capture-pane', '-p', '-t', pane));
+		const prazo = {ate: Date.now() + 6000};
+		let dialogoVisto = false;
 		const confirmado = await aguardar(() => {
 			const atual = tela();
 			const valor = confirmacaoModelo(atual, agente);
-			if (valor && valor !== confirmacaoModelo(antes, agente)) return valor;
+			if (valor && valor !== confirmacaoModelo(antes, agente)) {
+				if (dialogoAberto) { dialogoAberto = false; tmux('select-pane', '-d', '-t', pane); }
+				return valor;
+			}
+			if (dialogoVisivel()) {
+				if (!dialogoAberto) {
+					dialogoAberto = true;
+					tmux('select-pane', '-e', '-t', pane, ';', 'select-pane', '-t', pane);
+					// Prazo único para responder; não renova a cada consulta.
+					if (!dialogoVisto) prazo.ate = Date.now() + 120000;
+					dialogoVisto = true;
+				}
+				return;
+			}
+			if (dialogoAberto) {
+				// Diálogo fechado: rebloqueia a entrada e dá um instante para a confirmação (No cai no erro).
+				dialogoAberto = false;
+				tmux('select-pane', '-d', '-t', pane);
+				prazo.ate = Date.now() + 3000;
+			}
 			// Só vale erro novo: mensagens de tentativas anteriores continuam no scrollback.
 			const erros = texto => texto.match(/Model '.+' is unavailable|Invalid model|Unknown model|not available|Unable to change model/gi)?.length ?? 0;
 			if (erros(atual) > erros(antes)) {
 				throw new Error('Modelo inválido ou indisponível. Confira a mensagem do agente no terminal.');
 			}
-		}, 'O agente não confirmou a troca. Confira o erro no terminal; nenhuma conversa foi criada.');
+		}, 'O agente não confirmou a troca. Confira o erro no terminal; nenhuma conversa foi criada.', prazo);
 		tmux('set', '-p', '-t', pane, '@modelo', confirmado);
 		return confirmado;
 	} catch (erro) {
+		// Sem resposta ao diálogo, o C-g de restauração não é enviado: informa onde está o rascunho.
+		if (dialogoAberto) erro.message += ` O rascunho ficou salvo em ${join(pasta, 'rascunho')}.`;
 		erroOriginal = erro;
 		throw erro;
 	} finally {
 		let falhaRestauracao;
 		try {
+			if (dialogoAberto) throw new Error('diálogo aberto');
 			if (preparado || await existe(join(pasta, 'preparado'))) {
 				enviar('C-g');
 				await aguardar(() => existe(join(pasta, 'restaurado')), `Não foi possível restaurar o rascunho automaticamente. Ele está salvo em ${join(pasta, 'rascunho')}.`);
