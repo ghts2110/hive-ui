@@ -17,6 +17,7 @@ import * as voz from '../sidebar/voz.js';
 import {interrompeLeitura} from './entrada.js';
 import {Ditado, comoResolver} from '../sidebar/ditado.js';
 import * as plano from '../sidebar/plano.js';
+import * as orquestracao from '../sidebar/orquestracao.js';
 
 const executar = promisify(execFile);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -69,6 +70,8 @@ let buscandoVoz = false;
 let aviso = '';
 let microfone = {fase: 'desligado'};
 let falando = false;
+let config = {ligada: false};
+let configEm = 0;
 const leituraPlano = new AbortController();
 
 // Socket separado: nunca acessa sessões ou configurações tmux do usuário.
@@ -138,22 +141,33 @@ async function criar({agente, modelo = '', pasta}) {
 	return id;
 }
 
+// O repositório da conversa da tela guarda a chave da orquestração (ver
+// sidebar/orquestracao.js); o git é consultado de tempos em tempos, já que
+// ela também pode ser mudada na mão com `git config`.
+const pastaConfig = () => conversas.get(ativa)?.pasta || pastaInicial;
+function lerConfig(forcar) {
+	const pasta = pastaConfig();
+	if (!forcar && config.pasta === pasta && Date.now() - configEm < 3000) return;
+	config = {...orquestracao.ler(pasta), pasta};
+	configEm = Date.now();
+}
+
 function estado() {
-	return {ativa, pasta: pastaInicial, conversas: [...conversas.values()].map(({transcript, pane, ...item}) => item),
+	return {ativa, pasta: pastaInicial, config, conversas: [...conversas.values()].map(({transcript, pane, deRaw, ...item}) => item),
 		agentes: Object.values(agentes).map(({caminho, ...item}) => ({...item, instalado: Boolean(caminho), ...modeloInicial(item.id)})),
 		voz: {ligada: Boolean(leitor), preparando: buscandoVoz, falando}, microfone, aviso};
 }
 function atualizar() {
 	if (finalizando) return;
 	try {
-		const panes = new Map(tmux('list-panes', '-a', '-F', '#{pane_id}\t#{pane_current_path}\t#{@modelo}\t#{@status}\t#{@desde}\t#{@novo}\t#{@titulo}\t#{pane_title}\t#{@topico_velho}\t#{@transcript}\t#{@linhas}\t#{@uso}\t#{@enviadas}').split('\n').map(l => { const [id, ...dados] = l.split('\t'); return [id, dados]; }));
+		const panes = new Map(tmux('list-panes', '-a', '-F', '#{pane_id}\t#{pane_current_path}\t#{@modelo}\t#{@status}\t#{@desde}\t#{@novo}\t#{@titulo}\t#{pane_title}\t#{@topico_velho}\t#{@transcript}\t#{@linhas}\t#{@uso}\t#{@enviadas}\t#{session_name}\t#{@conversa}\t#{@ia}\t#{@papel}\t#{@de}').split('\n').map(l => { const [id, ...dados] = l.split('\t'); return [id, dados]; }));
 		for (const [id, c] of conversas) {
 			const dados = panes.get(c.pane);
 			if (!dados) { conversas.delete(id); continue; }
 			const [pasta, modelo, status, desde, novo, titulo, painel, velho, transcript, linhas] = dados;
 			Object.assign(c, {pasta, modelo: modelo || c.modelo, status, desde: Number(desde) || 0, novo: novo === '1',
 				titulo: (topico(painel, c.agente) !== topico(velho, c.agente) && topico(painel, c.agente)) || titulo || 'Nova conversa', transcript,
-				linhas: linhas ? linhas.split(' ').map(Number) : null});
+				linhas: linhas ? linhas.split(' ').map(Number) : null, papel: orquestracao.papel(dados[15]), deRaw: dados[16]});
 			if (id === ativa) {
 				leitor?.seguir(transcript);
 				const enviadas = Number(dados[11]) || 0;
@@ -166,6 +180,17 @@ function atualizar() {
 				if (detectado) c.modelo = detectado;
 			}
 		}
+		// Agentes abertos por um orquestrador (ver README): panes marcados com
+		// @conversa em sessões que o hive não criou entram na lista.
+		const conhecidos = new Set([...conversas.values()].map(c => c.pane));
+		for (const [pane, dados] of panes) {
+			const [pasta, modelo, , , , , , , , , , , sessao, marcada, ia] = dados;
+			if (!marcada || conhecidos.has(pane) || !sessao || conversas.has(sessao)) continue;
+			conversas.set(sessao, {id: sessao, pane, agente: ia === 'codex' ? 'codex' : 'claude', pasta, modelo, titulo: 'Nova conversa', status: '', desde: 0, novo: false, externa: true});
+		}
+		const porPane = new Map([...conversas.values()].map(c => [c.pane, c.id]));
+		for (const c of conversas.values()) c.de = (c.deRaw && c.deRaw !== c.pane && porPane.get(c.deRaw)) || null;
+		lerConfig();
 		agentes.claude.uso = tmux('show', '-gqv', '@uso');
 		if (ativa && !conversas.has(ativa)) {
 			ativa = null;
@@ -249,6 +274,7 @@ const servidor = createServer(async (req, res) => {
 			else if (dados.acao === 'ditado') { if (!ativa) throw new Error('Abra uma conversa antes de ditar.'); ditado.alternar(); }
 			else if (dados.acao === 'calar') leitor?.calar();
 			else if (dados.acao === 'aviso') { aviso = ''; }
+			else if (dados.acao === 'orquestracao') { orquestracao.definir(pastaConfig(), dados.ligada); lerConfig(true); }
 			else throw new Error('Ação desconhecida.');
 			return json(res, 200, {ok: true});
 		}

@@ -7,7 +7,7 @@ Sidebar de conversas para o Claude Code no terminal. Visão geral no `README.md`
 - **tmux** monta o layout: um pane estreito à esquerda (sidebar) e o pane principal com o `claude`.
 - Cada conversa é um processo `claude` em seu próprio pane; trocar de conversa = trocar qual pane ocupa a área principal (`swap-pane`/`join-pane`), sem matar processos.
 - O sidebar é um app Node + Ink que conversa com o tmux via CLI (`tmux list-panes`, `tmux swap-pane`, ...).
-- Sessão do tmux é efêmera: morre quando o terminal fecha (`destroy-unattached`). Nada é salvo em disco pelo projeto, exceto `~/.cache/hive-ui`: o último modelo escolhido por agente (`modelo.json`), os modelos baixados (a voz da leitura em voz alta e o reconhecimento do ditado) e o `Hive.app`, cópia do Electron com o nome e o ícone do hive para o Dock do macOS. Imagens coladas ou soltas no terminal da interface ficam numa pasta temporária do sistema, apagada ao encerrar.
+- Sessão do tmux é efêmera: morre quando o terminal fecha (`destroy-unattached`). Nada é salvo em disco pelo projeto, exceto `~/.cache/hive-ui`: o último modelo escolhido por agente (`modelo.json`), os modelos baixados (a voz da leitura em voz alta e o reconhecimento do ditado) e o `Hive.app`, cópia do Electron com o nome e o ícone do hive para o Dock do macOS. Imagens coladas ou soltas no terminal da interface ficam numa pasta temporária do sistema, apagada ao encerrar. A única configuração por repositório é a chave `orchestra.codexReview`, gravada no `.git/config` do próprio repositório pela engrenagem do sidebar (`sidebar/orquestracao.js`).
 
 ## Convenções
 
