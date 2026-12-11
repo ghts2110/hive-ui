@@ -137,7 +137,7 @@ function switchButton(label, checked, onToggle) {
 }
 // Slider arrastável: o texto acompanha enquanto arrasta; salva só ao soltar.
 function sliderField(label, name, value, min, max, show, onChange) {
-  const box = el('label', 'slider'); const head = el('span', 'slider-head'); const out = el('output', 'slider-value');
+  const box = el('label', 'slider'); const head = el('span', 'slider-head'); const out = el('span', 'slider-value');
   const input = el('input'); input.type = 'range'; input.min = min; input.max = max; input.step = 1; input.value = value; input.setAttribute('aria-label', name);
   const paint = () => { const n = Number(input.value); out.textContent = show(n); input.setAttribute('aria-valuetext', show(n)); input.style.setProperty('--fill', `${(n - min) / (max - min) * 100}%`); };
   input.addEventListener('input', paint); input.addEventListener('change', () => onChange(Number(input.value)));
