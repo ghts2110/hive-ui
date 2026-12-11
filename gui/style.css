@@ -16,7 +16,7 @@
 .flow-resize{height:10px;margin:4px -14px -14px;cursor:ns-resize;position:relative;touch-action:none}
 .flow-resize::after{content:'';position:absolute;left:50%;top:3px;width:36px;height:3px;margin-left:-18px;border-radius:2px;background:#34454f}
 .flow-resize:hover::after,.flow-resize:focus-visible::after{background:var(--cyan)}
-.flow-track{max-height:max(32px,min(70vh,calc(100dvh - 480px)));display:flex;align-items:flex-start;gap:6px;overflow:auto;padding-bottom:2px}.flow-link{align-self:center}
+.flow-track{max-height:max(32px,min(70vh,calc(100dvh - 480px)));overflow:auto;padding-bottom:2px}.flow-inner{display:flex;align-items:flex-start;gap:6px;width:max-content}.flow-col:first-child{margin-block:auto}
 .flow-col{display:flex;flex-direction:column;gap:8px}
 .flow-node{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:center;text-align:left;min-width:176px;padding:9px 12px;border:1px solid #2d404c;border-radius:10px;background:#141e26}
 .flow-node:hover{border-color:#4b6575;background:#18242d}
@@ -28,7 +28,7 @@
 .flow-node.codex.active{border-color:#6ea0ff;box-shadow:0 0 0 1px #6ea0ff33,0 0 18px #6ea0ff14}
 .flow-text{display:flex;flex-direction:column;min-width:0}.flow-text strong{font-size:12px}.flow-text small{font-size:10px;color:#7f95a2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .flow-status{grid-column:2;display:flex;align-items:center;gap:6px;font-size:10px;color:#8ea2b0}.flow-status time{margin-left:auto;font-variant-numeric:tabular-nums}
-.flow-link{color:#4b6575;display:grid;place-items:center;padding:0 2px}.flow-link.busy{color:#e8bb65;animation:pulse 1.4s infinite}
+.flow-link{color:#4b6575;display:grid;place-items:center;padding:0 2px;margin-block:auto}.flow-link.busy{color:#e8bb65;animation:pulse 1.4s infinite}
 .setting{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin-top:20px;padding:14px 16px;border:1px solid #2a3c48;border-radius:11px;background:#131d25}
 .setting-text{display:flex;flex-direction:column;gap:5px;min-width:0}.setting-text strong{font-size:13px}.setting-text small{font-size:11px;line-height:1.6;color:#8ea2b0}.setting-text code{font:10px ui-monospace,Menlo,monospace;color:#9fd6da}
 .setting-repo{font:10px ui-monospace,Menlo,monospace;color:#678492;overflow-wrap:anywhere}
