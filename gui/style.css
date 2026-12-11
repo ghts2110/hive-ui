@@ -38,3 +38,4 @@
 .alert-box>strong{font-size:12px}
 .alert-row{display:flex;align-items:center;gap:12px;font-size:11px;color:#a9beca;line-height:2}
 .number-field{width:52px;padding:3px 6px;margin:0 3px;border:1px solid #34454f;border-radius:6px;background:#0d151b;font-size:11px;text-align:center}
+.flow-from{color:#5f8a92!important;font-size:9px!important}

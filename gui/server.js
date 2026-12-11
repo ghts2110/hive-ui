@@ -72,11 +72,13 @@ let aviso = '';
 let microfone = {fase: 'desligado'};
 let falando = false;
 let config = {ligada: false};
-// Alertas de gasto (ver sidebar/alertas.js): `alerta` é o que espera a decisão
-// do usuário, com os processos que ele pausou; `resolvidos` o que já foi decidido.
+// Alertas de gasto (ver sidebar/alertas.js): `fila` são os que esperam decisão
+// (um por agente, o primeiro é o mostrado), cada um com os processos que
+// pausou; `resolvidos` é o que já foi decidido.
 let alertaConfig = alertas.ler();
 let resolvidos = {claude: {}, codex: {}};
-let alerta = null;
+let fila = [];
+let proximoAlerta = 0;
 let configEm = 0;
 const leituraPlano = new AbortController();
 
@@ -168,34 +170,50 @@ function descendentes(raiz) {
 	while (fila.length) for (const filho of filhos.get(fila.shift()) || []) { achados.push(filho); fila.push(filho); }
 	return achados;
 }
-const sinalizar = (pids, sinal) => { for (const pid of pids) { try { process.kill(pid, sinal); } catch {} } };
+// Devolve só os processos que receberam o sinal.
+const sinalizar = (pids, sinal) => pids.filter(pid => { try { process.kill(pid, sinal); return true; } catch { return false; } });
+const paradas = pids => { try { return execFileSync('ps', ['-o', 'pid=,stat=', '-p', pids.join(',')], {encoding: 'utf8'}).split('\n').map(l => l.trim().split(/\s+/)).filter(([, estado]) => estado?.startsWith('T')).map(([pid]) => Number(pid)); } catch { return []; } };
 // Pausa o que o agente está executando; a conversa continua vendo "trabalhando".
 function pausar(agente) {
 	const pausadas = [];
 	for (const c of conversas.values()) {
 		if (c.agente !== agente || c.status !== 'trabalhando') continue;
-		try { const pids = descendentes(Number(tmux('display', '-p', '-t', c.pane, '#{pane_pid}'))); sinalizar(pids, 'SIGSTOP'); pausadas.push({pane: c.pane, pids}); } catch {}
+		// O processo do pane (líder da sessão do terminal) o sistema não deixa parar, então só os
+		// descendentes entram; vale o que o `ps` confirma como parado, não o que o sinal enviou.
+		try { const pids = descendentes(Number(tmux('display', '-p', '-t', c.pane, '#{pane_pid}'))); sinalizar(pids, 'SIGSTOP'); pausadas.push({pane: c.pane, pids: paradas(pids)}); } catch {}
 	}
 	return pausadas;
 }
+// Cada agente é avaliado e pausado por conta própria; os alertas entram na fila.
 function avaliarAlertas(criar) {
+	let novo = false;
 	for (const id of criar ? [criar.agente] : Object.keys(agentes)) {
+		if (fila.some(a => a.agente === id)) continue;
 		const achado = alertas.avaliar({uso: agentes[id].uso, config: alertaConfig[id], resolvidos: resolvidos[id]});
-		if (achado) { alerta = {...achado, agente: id, pausadas: pausar(id), criar}; return true; }
+		if (achado) { fila.push({...achado, id: ++proximoAlerta, agente: id, pausadas: pausar(id), criar}); novo = true; }
 	}
-	return false;
+	return novo;
 }
-async function decidir(decisao) {
+// `id` é o alerta que o usuário viu: se o da vez mudou nesse meio tempo, a decisão é recusada.
+async function decidir(decisao, id) {
+	const alerta = fila[0];
 	if (!alerta) return;
+	if (alerta.id !== id) throw new Error('O alerta mudou. Confira e decida de novo.');
 	const {agente, pausadas, criar} = alerta;
-	resolvidos[agente] = alertas.resolver(resolvidos[agente], alerta); alerta = null;
+	resolvidos[agente] = alertas.resolver(resolvidos[agente], alerta); fila.shift();
 	for (const {pids} of pausadas) sinalizar(pids, 'SIGCONT');
-	if (decisao === 'parar') { for (const {pane} of pausadas) { try { tmux('send-keys', '-t', pane, 'Escape'); } catch {} } }
+	if (decisao === 'parar') {
+		for (const {pane} of pausadas) {
+			// Em modo de cópia do tmux o Esc seria consumido por ele, não pelo agente.
+			try { tmux('send-keys', '-t', pane, '-X', 'cancel'); } catch {}
+			try { tmux('send-keys', '-t', pane, 'Escape'); } catch {}
+		}
+	}
 	else if (criar) { try { await criar_(criar); } catch (erro) { aviso = erro.message; } }
 }
 
 function estado() {
-	return {ativa, pasta: pastaInicial, config, alertas: alertaConfig, alerta: alerta && {agente: alerta.agente, nome: agentes[alerta.agente].nome, tipo: alerta.tipo, pct: alerta.pct, minutos: alerta.minutos, degrau: alerta.degrau, criando: Boolean(alerta.criar)}, conversas: [...conversas.values()].map(({transcript, pane, deRaw, sessao, ...item}) => item),
+	return {ativa, pasta: pastaInicial, config, alertas: alertaConfig, alerta: fila[0] && {id: fila[0].id, agente: fila[0].agente, nome: agentes[fila[0].agente].nome, tipo: fila[0].tipo, pct: fila[0].pct, minutos: fila[0].minutos, degrau: fila[0].degrau, criando: Boolean(fila[0].criar), pausado: fila[0].pausadas.some(p => p.pids.length)}, conversas: [...conversas.values()].map(({transcript, pane, deRaw, sessao, ...item}) => item),
 		agentes: Object.values(agentes).map(({caminho, ...item}) => ({...item, instalado: Boolean(caminho), ...modeloInicial(item.id)})),
 		voz: {ligada: Boolean(leitor), preparando: buscandoVoz, falando}, microfone, aviso};
 }
@@ -235,7 +253,7 @@ function atualizar() {
 		for (const c of conversas.values()) c.de = (c.deRaw && c.deRaw !== c.pane && porPane.get(c.deRaw)) || null;
 		lerConfig();
 		agentes.claude.uso = tmux('show', '-gqv', '@uso');
-		if (!alerta) avaliarAlertas();
+		avaliarAlertas();
 		if (ativa && !conversas.has(ativa)) {
 			ativa = null;
 			if (conversas.size) selecionar(conversas.keys().next().value);
@@ -294,8 +312,9 @@ const servidor = createServer(async (req, res) => {
 			const dados = JSON.parse(corpo || '{}');
 			if (url.pathname === '/api/conversations') {
 				// Com um limite de gasto já ultrapassado, o alerta vem antes da conversa começar.
-				if (alerta && (alerta.criar || alerta.agente !== dados.agente)) throw new Error('Responda ao alerta de gasto antes de abrir outra conversa.');
-				if (Object.hasOwn(agentes, dados.agente) && (alerta ? (alerta.criar = dados) : avaliarAlertas(dados))) return json(res, 202, {alerta: true});
+				const pendente = fila.find(a => a.agente === dados.agente);
+				if (pendente?.criar) throw new Error('Responda ao alerta de gasto antes de abrir outra conversa.');
+				if (Object.hasOwn(agentes, dados.agente) && (pendente ? (pendente.criar = dados) : avaliarAlertas(dados))) return json(res, 202, {alerta: true});
 				return json(res, 201, {id: await criar_(dados)});
 			}
 			if (url.pathname !== '/api/action') return json(res, 404, {erro: 'Ação desconhecida.'});
@@ -309,7 +328,7 @@ const servidor = createServer(async (req, res) => {
 			else if (dados.acao === 'fechar') {
 				const c = conversas.get(dados.id); if (!c) throw new Error('Conversa encerrada.');
 				// Processo parado não recebe o SIGHUP do fechamento: retoma antes.
-				if (alerta) { for (const p of alerta.pausadas.filter(p => p.pane === c.pane)) sinalizar(p.pids, 'SIGCONT'); alerta.pausadas = alerta.pausadas.filter(p => p.pane !== c.pane); }
+				for (const a of fila) { for (const p of a.pausadas.filter(p => p.pane === c.pane)) sinalizar(p.pids, 'SIGCONT'); a.pausadas = a.pausadas.filter(p => p.pane !== c.pane); }
 				// Conversa de orquestrador: fecha só o pane, a sessão pode ser do orquestrador.
 				if (c.externa) tmux('kill-pane', '-t', c.pane); else tmux('kill-session', '-t', `=${c.id}`);
 				conversas.delete(c.id);
@@ -327,8 +346,8 @@ const servidor = createServer(async (req, res) => {
 			else if (dados.acao === 'calar') leitor?.calar();
 			else if (dados.acao === 'aviso') { aviso = ''; }
 			else if (dados.acao === 'alertas') alertaConfig = alertas.salvar(dados.agente, dados.valor);
-			else if (dados.acao === 'alerta') { if (!['continuar', 'parar'].includes(dados.decisao)) throw new Error('Decisão inválida.'); await decidir(dados.decisao); }
-			else if (dados.acao === 'orquestracao') { if (dados.repo !== config.repo) throw new Error('O repositório mudou. Confira e tente de novo.'); orquestracao.definir(pastaConfig(), dados.ligada); lerConfig(true); }
+			else if (dados.acao === 'alerta') { if (!['continuar', 'parar'].includes(dados.decisao)) throw new Error('Decisão inválida.'); await decidir(dados.decisao, dados.id); }
+			else if (dados.acao === 'orquestracao') { const atual = orquestracao.ler(pastaConfig()).repo; if (!atual || dados.repo !== atual) throw new Error('O repositório mudou. Confira e tente de novo.'); orquestracao.definir(atual, dados.ligada); lerConfig(true); }
 			else throw new Error('Ação desconhecida.');
 			return json(res, 200, {ok: true});
 		}
@@ -348,6 +367,9 @@ servidor.on('upgrade', (req, conexao, head) => {
 ws.on('connection', (cliente, id) => {
 	let terminal;
 	try {
+		// Numa sessão compartilhada, o terminal mostra o pane da conversa clicada, não o que já estava ativo.
+		const externa = conversas.get(id);
+		if (externa?.externa) { tmux('select-window', '-t', externa.pane); tmux('select-pane', '-t', externa.pane); }
 		const ambiente = {...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor'};
 		delete ambiente.TMUX;
 		terminal = pty.spawn('tmux', ['-L', socket, 'attach-session', '-t', `=${conversas.get(id).sessao || id}`], {name: 'xterm-256color', cols: 110, rows: 32, env: ambiente, cwd: pastaInicial});
@@ -378,7 +400,7 @@ const intervaloPlano = setInterval(usoCodex, 5 * 60 * 1000);
 process.on('SIGUSR2', atualizar);
 function encerrar() {
 	if (finalizando) return;
-	finalizando = true; for (const {pids} of alerta?.pausadas || []) sinalizar(pids, 'SIGCONT'); clearInterval(intervalo); clearInterval(intervaloPlano);
+	finalizando = true; for (const a of fila) for (const {pids} of a.pausadas) sinalizar(pids, 'SIGCONT'); clearInterval(intervalo); clearInterval(intervaloPlano);
 	leituraPlano.abort(); ditado.desligar(true); leitor?.calar();
 	for (const cliente of ws.clients) cliente.terminate();
 	try { tmux('kill-server'); } catch {}

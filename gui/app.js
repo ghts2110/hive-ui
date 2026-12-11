@@ -105,6 +105,7 @@ function renderFlow() {
       const node = el('button', `flow-node ${c.agente}${c.id === state.ativa ? ' active' : ''}`); node.type = 'button'; node.dataset.id = c.id;
       node.title = `${c.titulo} · ${agentInfo(c.agente)?.nome} · ${c.pasta}`;
       const text = el('span', 'flow-text'); text.append(el('strong', '', roleNames[c.papel] || agentInfo(c.agente)?.nome), el('small', '', c.modelo || agentInfo(c.agente)?.nome || ''));
+      const parent = c.de && state.conversas.find(o => o.id === c.de); if (parent) text.append(el('small', 'flow-from', `delegado por ${roleNames[parent.papel] || agentInfo(parent.agente)?.nome}`));
       const status = el('span', 'flow-status'); status.append(el('span', `small-status ${c.status}`), el('span', '', statusNames[c.status] || 'Aberta'), el('time', '', duration(c.desde)));
       node.append(glyph(c.agente, `flow-avatar ${c.agente}`), text, status); node.addEventListener('click', () => action('selecionar', {id: c.id})); column.append(node);
     }
@@ -141,12 +142,13 @@ function renderAlertSettings() {
 }
 function renderAlert() {
   const a = state.alerta; const dialog = $('alert-dialog');
-  if (!a) { if (dialog.open) dialog.close(); return; }
-  if (dialog.open) return;
+  if (!a) { shownAlert = null; if (dialog.open) dialog.close(); return; }
+  if (dialog.open && shownAlert === a.id) return;
+  shownAlert = a.id;
   const gastos = a.tipo === 'cinco' ? `${a.pct}% da janela de 5h em ${Math.floor(a.minutos / 60)}h${String(a.minutos % 60).padStart(2, '0')}` : `${a.pct}% do limite semanal`;
   $('alert-title').textContent = `Você já gastou ${gastos}.`;
-  $('alert-text').textContent = `${a.criando ? `A nova conversa do ${a.nome} só começa se você continuar. ` : ''}O que o ${a.nome} está executando ficou pausado. Quer continuar ou parar?`;
-  dialog.showModal(); $('alert-continue').focus();
+  $('alert-text').textContent = `${a.criando ? `A nova conversa do ${a.nome} só começa se você continuar. ` : ''}${a.pausado ? `O que o ${a.nome} está executando ficou pausado.` : `Não foi possível pausar o que o ${a.nome} executa.`} Quer continuar ou parar?`;
+  if (!dialog.open) dialog.showModal(); $('alert-continue').focus();
 }
 function renderSettings() {
   renderAlertSettings(); renderAlert();
@@ -377,7 +379,8 @@ $('model-form').addEventListener('submit', async event => {
 $('custom-model').addEventListener('input', () => { if ($('custom-model').value) document.querySelectorAll('input[name=model]').forEach(radio => { radio.checked = false; }); });
 $('new-conversation').onclick = openCreate; $('welcome-create').onclick = openCreate;
 $('search').addEventListener('input', renderList); $('model-button').onclick = openModel;
-const decide = decisao => action('alerta', {decisao});
+let shownAlert = null;
+const decide = decisao => action('alerta', {decisao, id: shownAlert});
 $('alert-continue').onclick = () => decide('continuar'); $('alert-stop').onclick = () => decide('parar');
 // Esc não decide: continuar ou parar é sempre uma escolha explícita.
 $('alert-dialog').addEventListener('cancel', event => event.preventDefault());
