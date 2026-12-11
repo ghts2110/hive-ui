@@ -6,13 +6,15 @@
 n=$(tmux show -qv @proxima)
 n=${n:-1}
 tmux set -q @proxima $((n + 1))
-tmux set -p -t "$TMUX_PANE" @conversa "$n"
 ia=${HIVE_IA:-claude}
 # No Codex, começa sem título (antes de marcar a IA, para o sidebar não tomar
 # o título padrão do pane pelo nome da conversa): o que ele escrever nele é
 # o nome dela.
 [ "$ia" = codex ] && printf '\033]2;\033\\'
 tmux set -p -t "$TMUX_PANE" @ia "$ia"
+# @conversa por último: é ele que faz a interface listar o pane, e ela só lê
+# o @ia ao listar.
+tmux set -p -t "$TMUX_PANE" @conversa "$n"
 # O editor recebe o rascunho inteiro durante uma troca de modelo. Fora dela,
 # a ponte encaminha a edição ao editor configurado pelo usuário.
 export HIVE_EDITOR_ORIGINAL="${VISUAL:-${EDITOR:-vi}}"
