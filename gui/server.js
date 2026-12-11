@@ -126,6 +126,8 @@ function selecionar(id) {
 	if (ativa !== id) { anterior = ativa; ditado.desligar(true); leitor?.calar(); }
 	ativa = id;
 	tmux('set', '-g', '@sidebar', conversa.pane);
+	// Reclicar na conversa já ativa não reconecta o terminal: traz o pane dela de volta se um orquestrador ativou outra janela.
+	try { tmux('select-window', '-t', conversa.pane); tmux('select-pane', '-t', conversa.pane); } catch {}
 	tmux('set', '-pu', '-t', conversa.pane, '@novo');
 	leitor?.seguir(conversa.transcript);
 
