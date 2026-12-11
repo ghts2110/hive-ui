@@ -91,7 +91,14 @@ function renderList() {
 let flowFechado = false;
 // Agentes de um orquestrador, em colunas pela profundidade de quem delegou a quem.
 function renderFlow() {
-  const nodes = state.conversas.filter(c => c.papel || c.de || state.conversas.some(o => o.de === c.id));
+  // Só a orquestração da conversa em tela: a raiz de quem está ativa e tudo que desce dela.
+  const ativa = state.conversas.find(c => c.id === state.ativa);
+  const pai = c => c.de && state.conversas.find(o => o.id === c.de);
+  // Num ciclo em `de`, a raiz é o menor id dele, igual para qualquer ponto de partida.
+  const raiz = c => { const vistos = new Map(); while (pai(c)) { if (vistos.has(c.id)) return [...vistos.values()].filter((_, i) => i >= [...vistos.keys()].indexOf(c.id)).reduce((a, b) => a.id < b.id ? a : b); vistos.set(c.id, c); c = pai(c); } return c; };
+  const raizAtiva = ativa && raiz(ativa);
+  const pertence = c => raiz(c) === raizAtiva;
+  const nodes = raizAtiva && (raizAtiva.papel || raizAtiva.de || state.conversas.some(o => o.de === raizAtiva.id)) ? state.conversas.filter(pertence) : [];
   if (!nodes.length) flowFechado = false;
   $('flow').hidden = !nodes.length || flowFechado; if (!nodes.length) return;
   const depth = new Map();
