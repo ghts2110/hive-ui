@@ -97,12 +97,12 @@ function renderFlow() {
   const depth = new Map();
   const level = c => { if (depth.has(c.id)) return depth.get(c.id); depth.set(c.id, 0); const parent = c.de && nodes.find(o => o.id === c.de); const d = parent ? level(parent) + 1 : 0; depth.set(c.id, d); return d; };
   const columns = []; for (const c of nodes) (columns[level(c)] ||= []).push(c);
-  const track = $('flow-track'); track.replaceChildren();
+  const track = $('flow-track'); const rolagem = track.scrollLeft; const foco = document.activeElement?.closest?.('.flow-node')?.dataset.id; track.replaceChildren();
   columns.filter(Boolean).forEach((group, i) => {
     if (i) { const link = el('div', `flow-link${group.some(c => c.status === 'trabalhando') ? ' busy' : ''}`); link.setAttribute('aria-hidden', 'true'); link.append(glyph('arrow')); track.append(link); }
     const column = el('div', 'flow-col');
     for (const c of group) {
-      const node = el('button', `flow-node ${c.agente}${c.id === state.ativa ? ' active' : ''}`); node.type = 'button';
+      const node = el('button', `flow-node ${c.agente}${c.id === state.ativa ? ' active' : ''}`); node.type = 'button'; node.dataset.id = c.id;
       node.title = `${c.titulo} · ${agentInfo(c.agente)?.nome} · ${c.pasta}`;
       const text = el('span', 'flow-text'); text.append(el('strong', '', roleNames[c.papel] || agentInfo(c.agente)?.nome), el('small', '', c.modelo || agentInfo(c.agente)?.nome || ''));
       const status = el('span', 'flow-status'); status.append(el('span', `small-status ${c.status}`), el('span', '', statusNames[c.status] || 'Aberta'), el('time', '', duration(c.desde)));
@@ -110,6 +110,7 @@ function renderFlow() {
     }
     track.append(column);
   });
+  track.scrollLeft = rolagem; if (foco) track.querySelector(`[data-id="${CSS.escape(foco)}"]`)?.focus();
 }
 function renderSettings() {
   const config = state.config || {}; const sw = $('orchestra-switch');
@@ -343,7 +344,7 @@ $('settings').onclick = () => { $('settings-error').textContent = ''; $('setting
 $('flow-state').onclick = $('settings').onclick;
 $('orchestra-switch').onclick = async () => {
   const sw = $('orchestra-switch'); if (sw.disabled) return; sw.disabled = true; $('settings-error').textContent = '';
-  try { await api('action', {acao: 'orquestracao', ligada: sw.getAttribute('aria-checked') !== 'true'}); state = await api('state'); render(); }
+  try { await api('action', {acao: 'orquestracao', ligada: sw.getAttribute('aria-checked') !== 'true', repo: state.config?.repo}); state = await api('state'); render(); }
   catch (error) { $('settings-error').textContent = error.message; }
   finally { renderSettings(); }
 };

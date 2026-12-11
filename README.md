@@ -117,7 +117,7 @@ A troca usa `/model` e o editor externo nativo (`Ctrl-G`) para guardar e restaur
 
 A engrenagem no canto inferior esquerdo da barra lateral abre as configurações. A primeira liga ou desliga a orquestração no repositório da conversa atual: ela grava `orchestra.codexReview` (`true` ou `false`) no `git config` do repositório, o mesmo que `git config orchestra.codexReview true` na mão. O orquestrador externo lê essa chave; o hive só a liga e desliga, e acompanha mudanças feitas pelo terminal.
 
-Agentes abertos por um orquestrador aparecem na lista como conversas, com o papel, e num painel de fluxo acima do terminal, em colunas de quem delegou a quem, com status e modelo de cada um. Clicar num agente abre a conversa dele. Para isso, o orquestrador abre cada agente numa sessão do tmux do hive (o `$TMUX` dentro de uma conversa aponta para ele) rodando `bin/conversa`, ou marca um pane próprio com `@conversa`, e informa no pane:
+Agentes abertos por um orquestrador aparecem na lista como conversas, com o papel, e num painel de fluxo acima do terminal, em colunas de quem delegou a quem, com status e modelo de cada um. Clicar num agente abre a conversa dele. Para isso, o orquestrador abre cada agente numa sessão do tmux do hive (o `$TMUX` dentro de uma conversa aponta para ele) rodando `bin/conversa`, ou marca um pane próprio com `@conversa`, preferindo uma sessão por agente (o terminal mostra o pane ativo da sessão), e informa no pane:
 
 - `@papel`: `planeja`, `executa` ou `revisa`;
 - `@de`: o id do pane (`%3`) do agente que delegou a este.
