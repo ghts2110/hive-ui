@@ -341,6 +341,10 @@ test('engrenagem liga a orquestração no repositório e o fluxo mostra os agent
 	const planejador = abrir('orq-planeja', 'claude', 'planeja');
 	const executor = abrir('orq-executa', 'claude', 'executa', planejador);
 	abrir('orq-revisa', 'codex', 'revisa', executor);
+	// A conversa comum segue ativa: o painel pertence à orquestração e só aparece nela.
+	await expect(page.locator('.conversation-card', {hasText: 'Agente planeja'})).toHaveCount(1);
+	await expect(page.locator('#flow')).toBeHidden();
+	await page.locator('.conversation-card', {hasText: 'Agente planeja'}).click();
 	await expect(page.locator('#flow')).toBeVisible();
 	await expect(page.locator('.flow-node')).toHaveCount(3);
 	await expect(page.locator('#flow-state')).toHaveCount(0);
