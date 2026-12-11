@@ -115,7 +115,7 @@ A troca usa `/model` e o editor externo nativo (`Ctrl-G`) para guardar e restaur
 
 ### Orquestração e configurações
 
-A engrenagem no canto inferior esquerdo da barra lateral abre as configurações. A primeira liga ou desliga a orquestração no repositório da conversa atual: ela grava `orchestra.codexReview` (`true` ou `false`) no `git config` do repositório, o mesmo que `git config orchestra.codexReview true` na mão. O orquestrador externo lê essa chave; o hive só a liga e desliga, e acompanha mudanças feitas pelo terminal.
+A engrenagem no canto inferior esquerdo da barra lateral abre as configurações, em duas abas: **Orquestração** e **Alertas de gasto**. A primeira liga ou desliga a orquestração no repositório da conversa atual: ela grava `orchestra.codexReview` (`true` ou `false`) no `git config` do repositório, o mesmo que `git config orchestra.codexReview true` na mão. O orquestrador externo lê essa chave; o hive só a liga e desliga, e acompanha mudanças feitas pelo terminal.
 
 Agentes abertos por um orquestrador aparecem na lista como conversas, com o papel, e num painel de fluxo acima do terminal, em colunas de quem delegou a quem, com status e modelo de cada um. Clicar num agente abre a conversa dele. Para isso, o orquestrador abre cada agente numa sessão do tmux do hive (o `$TMUX` dentro de uma conversa aponta para ele) rodando `bin/conversa`, ou marca um pane próprio com `@conversa`, repassando com `-e` o ambiente que toda conversa já tem (`HIVE`, `HIVE_GUI`, `HIVE_ROOT`, `HIVE_NODE`, `HIVE_CLAUDE`, `HIVE_IA`, `HIVE_MODELO`), e informa no pane:
 
@@ -131,7 +131,9 @@ Detalhes para quem escreve o orquestrador:
 
 ### Alertas de gasto
 
-Nas configurações (engrenagem), cada agente tem dois alertas, ambos desligados por padrão: **janela de 5h** (mais de 50% gastos em menos de 2h30) e **semanal** (a cada 20% gastos). Os valores são ajustáveis e ficam em `~/.cache/hive-ui/alertas.json`. Ao disparar, o que o agente está executando é pausado e o hive pergunta se você quer continuar ou parar. Depois de continuar, a janela de 5h só pergunta de novo quando renovar; a semanal, ao gastar mais um passo. Abrir uma conversa com o limite já ultrapassado também mostra o alerta antes. Sem dado de uso (antes da primeira resposta), nada alerta. O hive pausa os processos que o agente executa; um agente rodando direto no pane (conversa externa) o sistema não deixa pausar, e o alerta avisa isso.
+Na aba **Alertas de gasto** das configurações (engrenagem), cada agente tem dois alertas, ambos desligados por padrão: **janela de 5h** (mais de 50% gastos em menos de 2h30) e **semanal** (a cada 20% gastos). Os valores se ajustam arrastando os sliders e ficam em `~/.cache/hive-ui/alertas.json`. Ao disparar, o que o agente está executando é pausado e o hive pergunta se você quer continuar ou parar. Depois de continuar, a janela de 5h só pergunta de novo quando renovar; a semanal, ao gastar mais um passo. Abrir uma conversa com o limite já ultrapassado também mostra o alerta antes. Sem dado de uso (antes da primeira resposta), nada alerta. O hive pausa os processos que o agente executa; um agente rodando direto no pane (conversa externa) o sistema não deixa pausar, e o alerta avisa isso.
+
+![Aba de alertas de gasto nas configurações](docs/gui-ajustes.png)
 
 ### Uso dos planos
 
