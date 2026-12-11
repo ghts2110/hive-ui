@@ -18,6 +18,7 @@
     "test": "sh test/launcher.test.sh",
     "test:gui": "playwright test",
     "test:modelo": "node --test test/modelo.test.js test/lembrado.test.js test/terminal-modelo.test.js",
+    "test:orquestracao": "node --test test/orquestracao.test.js",
     "test:launcher": "node --test test/desktop-launcher.test.js test/desktop-lifecycle.test.js"
   },
   "dependencies": {

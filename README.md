@@ -113,6 +113,15 @@ O botão de modelo abre a troca **na mesma conversa**, preservando histórico, t
 
 A troca usa `/model` e o editor externo nativo (`Ctrl-G`) para guardar e restaurar o rascunho. Requer Claude Code **2.1.311+** ou Codex CLI **0.167.0+**. Fora da troca, o `VISUAL`/`EDITOR` configurado continua valendo. O Codex aplica a escolha só à sessão; o Claude Code 2.1.311 também a salva como padrão para sessões futuras, como o próprio agente informa. Se o agente fechar durante a restauração, a mensagem de erro indica o arquivo temporário com o rascunho.
 
+### Orquestração e configurações
+
+A engrenagem no canto inferior esquerdo da barra lateral abre as configurações. A primeira liga ou desliga a orquestração no repositório da conversa atual: ela grava `orchestra.codexReview` (`true` ou `false`) no `git config` do repositório, o mesmo que `git config orchestra.codexReview true` na mão. O orquestrador externo lê essa chave; o hive só a liga e desliga, e acompanha mudanças feitas pelo terminal.
+
+Agentes abertos por um orquestrador aparecem na lista como conversas, com o papel, e num painel de fluxo acima do terminal, em colunas de quem delegou a quem, com status e modelo de cada um. Clicar num agente abre a conversa dele. Para isso, o orquestrador abre cada agente numa sessão do tmux do hive (o `$TMUX` dentro de uma conversa aponta para ele) rodando `bin/conversa`, ou marca um pane próprio com `@conversa`, repassando com `-e` o ambiente que toda conversa já tem (`HIVE`, `HIVE_GUI`, `HIVE_ROOT`, `HIVE_NODE`, `HIVE_CLAUDE`, `HIVE_IA`, `HIVE_MODELO`), e informa no pane:
+
+- `@papel`: `planeja`, `executa` ou `revisa`;
+- `@de`: o id do pane (`%3`) do agente que delegou a este.
+
 ### Uso dos planos
 
 No pé da barra lateral, uma barra por agente mostra o consumo da janela de 5 horas. Passando o mouse, focando com `Tab` ou clicando, abre o quadro de detalhes (`Esc` fecha): a janela de 5h e a semanal, quando o agente informa, com a % usada, a data e hora da renovação no seu fuso e o tempo que falta. É a renovação do limite de uso, não a cobrança da assinatura. Sem dado (por exemplo, login por API no Claude Code), a barra avisa que está indisponível em vez de mostrar um valor. No Claude Code, o dado só chega depois que alguma conversa do Hive recebe uma resposta; uma statusline sua continua aparecendo.

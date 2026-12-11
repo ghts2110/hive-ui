@@ -17,6 +17,7 @@ import * as voz from '../sidebar/voz.js';
 import {interrompeLeitura} from './entrada.js';
 import {Ditado, comoResolver} from '../sidebar/ditado.js';
 import * as plano from '../sidebar/plano.js';
+import * as orquestracao from '../sidebar/orquestracao.js';
 
 const executar = promisify(execFile);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -69,6 +70,8 @@ let buscandoVoz = false;
 let aviso = '';
 let microfone = {fase: 'desligado'};
 let falando = false;
+let config = {ligada: false};
+let configEm = 0;
 const leituraPlano = new AbortController();
 
 // Socket separado: nunca acessa sessões ou configurações tmux do usuário.
@@ -138,22 +141,42 @@ async function criar({agente, modelo = '', pasta}) {
 	return id;
 }
 
+// O repositório da conversa da tela guarda a chave da orquestração (ver
+// sidebar/orquestracao.js); o git é consultado de tempos em tempos, já que
+// ela também pode ser mudada na mão com `git config`.
+const pastaConfig = () => conversas.get(ativa)?.pasta || pastaInicial;
+function lerConfig(forcar) {
+	const pasta = pastaConfig();
+	if (!forcar && config.pasta === pasta && Date.now() - configEm < 3000) return;
+	config = {...orquestracao.ler(pasta), pasta};
+	configEm = Date.now();
+}
+
 function estado() {
-	return {ativa, pasta: pastaInicial, conversas: [...conversas.values()].map(({transcript, pane, ...item}) => item),
+	return {ativa, pasta: pastaInicial, config, conversas: [...conversas.values()].map(({transcript, pane, deRaw, sessao, ...item}) => item),
 		agentes: Object.values(agentes).map(({caminho, ...item}) => ({...item, instalado: Boolean(caminho), ...modeloInicial(item.id)})),
 		voz: {ligada: Boolean(leitor), preparando: buscandoVoz, falando}, microfone, aviso};
 }
 function atualizar() {
 	if (finalizando) return;
 	try {
-		const panes = new Map(tmux('list-panes', '-a', '-F', '#{pane_id}\t#{pane_current_path}\t#{@modelo}\t#{@status}\t#{@desde}\t#{@novo}\t#{@titulo}\t#{pane_title}\t#{@topico_velho}\t#{@transcript}\t#{@linhas}\t#{@uso}\t#{@enviadas}').split('\n').map(l => { const [id, ...dados] = l.split('\t'); return [id, dados]; }));
+		const panes = new Map(tmux('list-panes', '-a', '-F', '#{pane_id}\t#{pane_current_path}\t#{@modelo}\t#{@status}\t#{@desde}\t#{@novo}\t#{@titulo}\t#{pane_title}\t#{@topico_velho}\t#{@transcript}\t#{@linhas}\t#{@uso}\t#{@enviadas}\t#{session_name}\t#{@conversa}\t#{@ia}\t#{@papel}\t#{@de}').split('\n').map(l => { const [id, ...dados] = l.split('\t'); return [id, dados]; }));
+		// Agentes abertos por um orquestrador (ver README): panes marcados com
+		// @conversa que o hive não criou entram na lista, já antes da leitura
+		// abaixo, para nascerem com status, título e modelo.
+		const conhecidos = new Set([...conversas.values()].map(c => c.pane));
+		for (const [pane, dados] of panes) {
+			const [pasta, modelo, , , , , , , , , , , sessao, marcada, ia] = dados;
+			if (!marcada || conhecidos.has(pane) || !sessao) continue;
+			conversas.set(`externa-${pane.slice(1)}`, {id: `externa-${pane.slice(1)}`, pane, sessao, agente: ia === 'codex' ? 'codex' : 'claude', pasta, modelo, titulo: 'Nova conversa', status: '', desde: 0, novo: false, externa: true});
+		}
 		for (const [id, c] of conversas) {
 			const dados = panes.get(c.pane);
 			if (!dados) { conversas.delete(id); continue; }
 			const [pasta, modelo, status, desde, novo, titulo, painel, velho, transcript, linhas] = dados;
 			Object.assign(c, {pasta, modelo: modelo || c.modelo, status, desde: Number(desde) || 0, novo: novo === '1',
 				titulo: (topico(painel, c.agente) !== topico(velho, c.agente) && topico(painel, c.agente)) || titulo || 'Nova conversa', transcript,
-				linhas: linhas ? linhas.split(' ').map(Number) : null});
+				linhas: linhas ? linhas.split(' ').map(Number) : null, papel: orquestracao.papel(dados[15]), deRaw: dados[16]});
 			if (id === ativa) {
 				leitor?.seguir(transcript);
 				const enviadas = Number(dados[11]) || 0;
@@ -166,6 +189,9 @@ function atualizar() {
 				if (detectado) c.modelo = detectado;
 			}
 		}
+		const porPane = new Map([...conversas.values()].map(c => [c.pane, c.id]));
+		for (const c of conversas.values()) c.de = (c.deRaw && c.deRaw !== c.pane && porPane.get(c.deRaw)) || null;
+		lerConfig();
 		agentes.claude.uso = tmux('show', '-gqv', '@uso');
 		if (ativa && !conversas.has(ativa)) {
 			ativa = null;
@@ -234,7 +260,8 @@ const servidor = createServer(async (req, res) => {
 			else if (dados.acao === 'selecionar') selecionar(dados.id);
 			else if (dados.acao === 'fechar') {
 				const c = conversas.get(dados.id); if (!c) throw new Error('Conversa encerrada.');
-				tmux('kill-session', '-t', `=${c.id}`);
+				// Conversa de orquestrador: fecha só o pane, a sessão pode ser do orquestrador.
+				if (c.externa) tmux('kill-pane', '-t', c.pane); else tmux('kill-session', '-t', `=${c.id}`);
 				conversas.delete(c.id);
 				if (ativa === c.id) {
 					ativa = null;
@@ -249,6 +276,7 @@ const servidor = createServer(async (req, res) => {
 			else if (dados.acao === 'ditado') { if (!ativa) throw new Error('Abra uma conversa antes de ditar.'); ditado.alternar(); }
 			else if (dados.acao === 'calar') leitor?.calar();
 			else if (dados.acao === 'aviso') { aviso = ''; }
+			else if (dados.acao === 'orquestracao') { const atual = orquestracao.ler(pastaConfig()).repo; if (!atual || dados.repo !== atual) throw new Error('O repositório mudou. Confira e tente de novo.'); orquestracao.definir(atual, dados.ligada); lerConfig(true); }
 			else throw new Error('Ação desconhecida.');
 			return json(res, 200, {ok: true});
 		}
@@ -268,9 +296,12 @@ servidor.on('upgrade', (req, conexao, head) => {
 ws.on('connection', (cliente, id) => {
 	let terminal;
 	try {
+		// Numa sessão compartilhada, o terminal mostra o pane da conversa clicada, não o que já estava ativo.
+		const externa = conversas.get(id);
+		if (externa?.externa) { tmux('select-window', '-t', externa.pane); tmux('select-pane', '-t', externa.pane); }
 		const ambiente = {...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor'};
 		delete ambiente.TMUX;
-		terminal = pty.spawn('tmux', ['-L', socket, 'attach-session', '-t', id], {name: 'xterm-256color', cols: 110, rows: 32, env: ambiente, cwd: pastaInicial});
+		terminal = pty.spawn('tmux', ['-L', socket, 'attach-session', '-t', `=${conversas.get(id).sessao || id}`], {name: 'xterm-256color', cols: 110, rows: 32, env: ambiente, cwd: pastaInicial});
 	} catch { cliente.close(1011, 'Não foi possível abrir o terminal.'); return; }
 	const saida = terminal.onData(dados => {
 		if (cliente.readyState !== 1) return;

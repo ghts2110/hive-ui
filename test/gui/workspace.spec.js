@@ -306,3 +306,52 @@ test('imagem colada ou solta no terminal chega ao agente como caminho de arquivo
 	await enviar('drop');
 	await expect(page.locator('#terminal .xterm-screen')).toContainText(/\.png\s+\S*imagem-\d+-\w+\.png/);
 });
+
+test('engrenagem liga a orquestração no repositório e o fluxo mostra os agentes do orquestrador', async ({page}) => {
+	const tmux = (...args) => execFileSync('tmux', ['-L', `hive-gui-${servidor.pid}`, ...args], {encoding: 'utf8'}).trim();
+	execFileSync('git', ['-C', pasta, 'init', '-q']);
+	const chaveGit = () => { try { return execFileSync('git', ['-C', pasta, 'config', '--get', 'orchestra.codexReview'], {encoding: 'utf8'}).trim(); } catch { return ''; } };
+	await fetch(`${origin}/api/conversations`, {method: 'POST', headers: {Authorization: `Bearer ${key}`, 'Content-Type': 'application/json'}, body: JSON.stringify({agente: 'claude', pasta})});
+	await page.goto(link);
+	await expect(page.locator('.conversation-card').first()).toBeVisible();
+	const antes = await page.locator('.conversation-card').count();
+	await expect(page.locator('#flow')).toBeHidden();
+	// Engrenagem no rodapé do sidebar: liga e desliga a chave do repositório.
+	await page.getByRole('button', {name: 'Configurações', exact: true}).click();
+	const chave = page.getByRole('switch', {name: 'Orquestração de agentes'});
+	await expect(chave).toHaveAttribute('aria-checked', 'false');
+	await expect(page.locator('#settings-repo')).toHaveText(pasta);
+	await chave.click();
+	await expect(chave).toHaveAttribute('aria-checked', 'true');
+	expect(chaveGit()).toBe('true');
+	await chave.click();
+	await expect(chave).toHaveAttribute('aria-checked', 'false');
+	expect(chaveGit()).toBe('false');
+	// Mudada na mão com git config, a interface acompanha.
+	execFileSync('git', ['-C', pasta, 'config', 'orchestra.codexReview', 'true']);
+	await expect(chave).toHaveAttribute('aria-checked', 'true', {timeout: 8000});
+	await page.keyboard.press('Escape');
+	// Agentes que um orquestrador abre por fora entram na lista, com papel e quem delegou a quem.
+	const cmd = ['sh', '-c', 'sleep 600'];
+	const abrir = (nome, ia, papel, de = '') => {
+		const pane = tmux('new-session', '-d', '-s', nome, '-c', pasta, '-P', '-F', '#{pane_id}', '--', ...cmd);
+		for (const [opcao, valor] of Object.entries({'@conversa': '90', '@ia': ia, '@papel': papel, '@de': de, '@status': 'trabalhando', '@desde': String(Math.floor(Date.now() / 1000)), '@titulo': `Agente ${papel}`, '@modelo': ia === 'codex' ? 'gpt-6-astra' : 'Opus 5.5'})) if (valor) tmux('set', '-p', '-t', pane, opcao, valor);
+		return pane;
+	};
+	const planejador = abrir('orq-planeja', 'claude', 'planeja');
+	const executor = abrir('orq-executa', 'claude', 'executa', planejador);
+	abrir('orq-revisa', 'codex', 'revisa', executor);
+	await expect(page.locator('#flow')).toBeVisible();
+	await expect(page.locator('.flow-node')).toHaveCount(3);
+	await expect(page.locator('#flow-state')).toHaveText('Ligada neste repositório');
+	await expect.poll(async () => (await page.locator('.role-chip').allTextContents()).sort()).toEqual(['Executa', 'Planeja', 'Revisa']);
+	await expect(page.locator('.flow-col')).toHaveCount(3);
+	await page.locator('.flow-node', {hasText: 'Revisa'}).click();
+	await expect(page.locator('#agent-name')).toHaveText('Codex');
+	await expect(page.locator('.flow-node.active')).toContainText('Revisa');
+	await page.screenshot({path: process.env.HIVE_SHOT || 'test-results/orquestracao.png'});
+	for (const nome of ['orq-planeja', 'orq-executa', 'orq-revisa']) tmux('kill-session', '-t', `=${nome}`);
+	await expect(page.locator('#flow')).toBeHidden();
+	await expect(page.locator('.conversation-card')).toHaveCount(antes);
+	execFileSync('git', ['-C', pasta, 'config', '--unset', 'orchestra.codexReview']);
+});

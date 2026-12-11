@@ -14,6 +14,7 @@ const paths = {
   volume: '<path d="M11 4 6 8H3v8h3l5 4Zm4 4a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',
   mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3m-4 0h8"/>',
   check: '<path d="m5 12 4 4L19 6"/>',
+  gear: '<path d="M12 3l1.6 2.3 2.8-.5.9 2.7 2.6 1.2-.7 2.8 1.7 2.2-2.1 1.9.1 2.9-2.9.5-1.5 2.4-2.5-1.4-2.6 1.4-1.5-2.4-2.9-.5.1-2.9L3 13.6l1.7-2.2-.7-2.8 2.6-1.2.9-2.7 2.8.5Z"/><circle cx="12" cy="12" r="3"/>',
   claude: '<path d="m12 2 1 6 4-5-1 6 6-2-4 5 4 2-6 1 2 6-5-4-2 5-1-6-5 3 3-5-6-1 6-2-4-4 6 1Z"/>',
   codex: '<path d="m8 4-6 8 6 8m8-16 6 8-6 8m-3-14-2 12"/>',
 };
@@ -58,6 +59,7 @@ const action = (acao, extra = {}) => api('action', {acao, ...extra}).catch(error
 const current = () => state?.conversas.find(c => c.id === state.ativa);
 const agentInfo = id => state?.agentes.find(a => a.id === id);
 const folderName = path => path?.split('/').filter(Boolean).at(-1) || '/';
+const roleNames = {planeja: 'Planeja', executa: 'Executa', revisa: 'Revisa'};
 const statusNames = {trabalhando: 'Trabalhando', esperando: 'Aguardando você', pronto: 'Pronto'};
 function duration(since) { if (!since) return ''; const sec = Math.max(0, Date.now() / 1000 - since); return sec < 3600 ? `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}` : sec < 86400 ? `${Math.floor(sec / 3600)}h` : `${Math.floor(sec / 86400)}d`; }
 
@@ -70,12 +72,13 @@ function renderList() {
   if (!items.length) list.append(el('p', 'empty-list', query ? 'Nenhuma conversa encontrada.' : 'Seu próximo projeto começa com uma conversa. Use o + acima para começar.'));
   for (const c of items) {
     const button = el('button', `conversation-card${c.id === state.ativa ? ' active' : ''}`);
+    if (c.de) button.classList.add('child');
     button.dataset.id = c.id; button.setAttribute('aria-current', c.id === state.ativa ? 'true' : 'false');
     button.title = `${c.titulo} · ${agentInfo(c.agente)?.nome} · ${c.pasta}`;
     const info = el('div'); info.append(el('div', 'conversation-title', c.titulo));
     const meta = el('div', 'conversation-meta');
     const dot = el('span', `small-status ${c.status}`); dot.title = statusNames[c.status] || 'Conversa aberta';
-    meta.append(dot, el('span', 'folder-name', folderName(c.pasta)));
+    meta.append(dot); if (c.papel) meta.append(el('span', `role-chip ${c.papel}`, roleNames[c.papel])); meta.append(el('span', 'folder-name', folderName(c.pasta)));
     if (c.linhas?.some(Number)) { const changes = el('span', 'changes', `+${c.linhas[0]} `); changes.append(el('span', 'removed', `−${c.linhas[1]}`)); meta.append(changes); }
     else meta.append(el('time', '', duration(c.desde)));
     info.append(meta); button.append(glyph(c.agente, `conversation-avatar ${c.agente}`), info);
@@ -84,6 +87,36 @@ function renderList() {
   }
   $('conversation-count').textContent = state.conversas.length;
   $('pending-count').textContent = state.conversas.filter(c => c.status === 'esperando' || (c.novo && c.id !== state.ativa)).length;
+}
+// Agentes de um orquestrador, em colunas pela profundidade de quem delegou a quem.
+function renderFlow() {
+  const nodes = state.conversas.filter(c => c.papel || c.de || state.conversas.some(o => o.de === c.id));
+  $('flow').hidden = !nodes.length; if (!nodes.length) return;
+  $('flow-state').textContent = state.config?.repo ? (state.config.ligada ? 'Ligada neste repositório' : 'Desligada neste repositório') : 'Fora de um repositório git';
+  $('flow-state').className = `flow-state${state.config?.ligada ? ' on' : ''}`;
+  const depth = new Map();
+  const level = c => { if (depth.has(c.id)) return depth.get(c.id); depth.set(c.id, 0); const parent = c.de && nodes.find(o => o.id === c.de); const d = parent ? level(parent) + 1 : 0; depth.set(c.id, d); return d; };
+  const columns = []; for (const c of nodes) (columns[level(c)] ||= []).push(c);
+  const track = $('flow-track'); const rolagem = track.scrollLeft; const foco = document.activeElement?.closest?.('.flow-node')?.dataset.id; track.replaceChildren();
+  columns.filter(Boolean).forEach((group, i) => {
+    if (i) { const link = el('div', `flow-link${group.some(c => c.status === 'trabalhando') ? ' busy' : ''}`); link.setAttribute('aria-hidden', 'true'); link.append(glyph('arrow')); track.append(link); }
+    const column = el('div', 'flow-col');
+    for (const c of group) {
+      const node = el('button', `flow-node ${c.agente}${c.id === state.ativa ? ' active' : ''}`); node.type = 'button'; node.dataset.id = c.id;
+      node.title = `${c.titulo} · ${agentInfo(c.agente)?.nome} · ${c.pasta}`;
+      const text = el('span', 'flow-text'); text.append(el('strong', '', roleNames[c.papel] || agentInfo(c.agente)?.nome), el('small', '', c.modelo || agentInfo(c.agente)?.nome || ''));
+      const parent = c.de && state.conversas.find(o => o.id === c.de); if (parent) text.append(el('small', 'flow-from', `delegado por ${roleNames[parent.papel] || agentInfo(parent.agente)?.nome}`));
+      const status = el('span', 'flow-status'); status.append(el('span', `small-status ${c.status}`), el('span', '', statusNames[c.status] || 'Aberta'), el('time', '', duration(c.desde)));
+      node.append(glyph(c.agente, `flow-avatar ${c.agente}`), text, status); node.addEventListener('click', () => action('selecionar', {id: c.id})); column.append(node);
+    }
+    track.append(column);
+  });
+  track.scrollLeft = rolagem; if (foco) track.querySelector(`[data-id="${CSS.escape(foco)}"]`)?.focus();
+}
+function renderSettings() {
+  const config = state.config || {}; const sw = $('orchestra-switch');
+  sw.setAttribute('aria-checked', String(Boolean(config.ligada))); sw.disabled = !config.repo;
+  $('settings-repo').textContent = config.repo ? config.repo : 'A pasta da conversa atual não está num repositório git.';
 }
 let usageOpen = null; let usageDismissed = null;
 function resetText(seconds) {
@@ -160,7 +193,7 @@ function render() {
     $('model-name').textContent = c.modelo || 'Identificando…';
     $('terminal-label').textContent = c.status === 'trabalhando' ? 'Agente trabalhando' : c.status === 'esperando' ? 'O agente precisa de você' : 'Conversa ao vivo';
   }
-  renderList(); renderUsage();
+  renderList(); renderUsage(); renderFlow(); renderSettings();
   if ((c?.id || null) !== terminalId) connectTerminal(c?.id || null);
   for (const conversation of state.conversas) {
     const old = observedStatuses.get(conversation.id);
@@ -308,6 +341,14 @@ $('model-form').addEventListener('submit', async event => {
 $('custom-model').addEventListener('input', () => { if ($('custom-model').value) document.querySelectorAll('input[name=model]').forEach(radio => { radio.checked = false; }); });
 $('new-conversation').onclick = openCreate; $('welcome-create').onclick = openCreate;
 $('search').addEventListener('input', renderList); $('model-button').onclick = openModel;
+$('settings').onclick = () => { $('settings-error').textContent = ''; $('settings-dialog').showModal(); };
+$('flow-state').onclick = $('settings').onclick;
+$('orchestra-switch').onclick = async () => {
+  const sw = $('orchestra-switch'); if (sw.disabled) return; sw.disabled = true; $('settings-error').textContent = '';
+  try { await api('action', {acao: 'orquestracao', ligada: sw.getAttribute('aria-checked') !== 'true', repo: state.config?.repo}); state = await api('state'); render(); }
+  catch (error) { $('settings-error').textContent = error.message; }
+  finally { renderSettings(); }
+};
 $('help').onclick = () => $('help-dialog').showModal();
 $('pending').onclick = () => action('pendente');
 $('toggle-sidebar').onclick = () => { document.body.classList.toggle('sidebar-hidden'); requestAnimationFrame(sizeTerminal); };
