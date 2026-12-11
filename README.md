@@ -124,9 +124,10 @@ Agentes abertos por um orquestrador aparecem na lista como conversas, com o pape
 
 Detalhes para quem escreve o orquestrador:
 
-- **Abrir agentes como o hive:** criar uma sessão do tmux rodando `bin/conversa` com o ambiente acima (o mesmo que `criar_()` em `gui/server.js` faz) basta; o hive não precisa ser alterado. Cada agente headless (`claude -p`) não passa por `bin/conversa`: marque o pane na mão, como descrito acima.
-- **Número do `@conversa`:** o `bin/conversa` numera por sessão do tmux (`@proxima`, a partir de 1), então duas sessões têm números repetidos. Isso não conflita: a interface só confere se `@conversa` não está vazio e identifica cada conversa pelo id do pane. Num pane marcado na mão, qualquer valor não vazio serve (por exemplo, `1`).
-- **Codex:** o título vem do título do terminal, que o Codex escreve sozinho, então aparece em qualquer pane marcado com `@ia codex`. O status (trabalhando, aguardando, pronto) vem dos hooks que só o `bin/conversa` passa ao Codex; num pane marcado na mão, o status fica em "Aberta" até o orquestrador definir `@status` (`trabalhando`, `esperando` ou `pronto`).
+- **Abrir agentes como o hive:** criar uma sessão própria do tmux rodando `bin/conversa` com o ambiente acima, incluindo `HIVE_GUI=1` (o mesmo que `criar_()` em `gui/server.js` faz), basta; o hive não precisa ser alterado. Sem `HIVE_GUI`, o `bin/conversa` faz a limpeza do modo terminal ao sair (troca de pane e encerramento da sessão). Um agente headless (`claude -p`) não passa por `bin/conversa`: marque o pane na mão, como descrito acima.
+- **Número do `@conversa`:** o `bin/conversa` numera por sessão do tmux (`@proxima`, a partir de 1), então sessões diferentes repetem números. Na interface isso não conflita: ela só confere se `@conversa` não está vazio e identifica cada conversa pelo id do pane. Num pane marcado na mão, qualquer valor não vazio serve. O sidebar do modo terminal ordena por esse número, então, se o pane ficar numa sessão que já tem conversas, use um número alto (por exemplo, `100`) para não repetir.
+- **Panes marcados na mão:** além de `@conversa`, o hive lê `@status` (`trabalhando`, `esperando` ou `pronto`; vazio aparece como "Aberta"), `@titulo` (sem ele, "Nova conversa"), `@modelo` e `@ia` (`claude` ou `codex`).
+- **Codex:** quando aberto pelo `bin/conversa`, o título vem do título do terminal (o Codex recebe `-c` para escrever o nome da conversa nele) e o status vem dos hooks, ambos passados só por ele. Num pane marcado na mão, o título do terminal fica no padrão do Codex e não há status: defina `@titulo` e `@status` pelo orquestrador.
 
 ### Alertas de gasto
 
