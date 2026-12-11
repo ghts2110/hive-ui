@@ -45,7 +45,7 @@ export function avaliar({uso, config, resolvidos = {}, agora = Date.now() / 1000
 	const [p5, r5, ps, rs] = (uso || '').split(' ').map(Number);
 	if (config.cinco.ligado && Number.isFinite(p5) && r5 > agora) {
 		const gastos = (agora - (r5 - 5 * 3600)) / 60;
-		if (p5 > config.cinco.pct && gastos >= 0 && gastos < config.cinco.min && resolvidos.cinco !== r5) return {tipo: 'cinco', pct: Math.round(p5), minutos: Math.round(gastos), janela: r5};
+		if (p5 > config.cinco.pct && gastos >= 0 && gastos < config.cinco.min && Math.abs((resolvidos.cinco ?? 0) - r5) > 120) return {tipo: 'cinco', pct: Math.round(p5), minutos: Math.round(gastos), janela: r5};
 	}
 	if (config.semanal.ligado && Number.isFinite(ps) && rs > agora) {
 		const degrau = Math.floor(ps / config.semanal.passo) * config.semanal.passo;

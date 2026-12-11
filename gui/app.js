@@ -132,10 +132,10 @@ function renderAlertSettings() {
     const box = el('div', 'alert-box'); box.append(el('strong', '', a.nome));
     const five = el('div', 'alert-row'); const fiveText = el('span');
     fiveText.append('Janela de 5h: avisar acima de ', numberField('Percentual da janela de 5h', value.cinco.pct, 1, 99, n => { value.cinco.pct = n; save(); }), '% em menos de ', numberField('Minutos da janela de 5h', value.cinco.min, 5, 299, n => { value.cinco.min = n; save(); }), ' min');
-    five.append(switchButton(`Alerta da janela de 5h, ${a.nome}`, value.cinco.ligado, on => { value.cinco.ligado = on; save().then(() => { alertKey = ''; }); }), fiveText);
+    five.append(switchButton(`Alerta da janela de 5h, ${a.nome}`, value.cinco.ligado, on => { value.cinco.ligado = on; save(); }), fiveText);
     const week = el('div', 'alert-row'); const weekText = el('span');
     weekText.append('Semanal: avisar a cada ', numberField('Passo do limite semanal', value.semanal.passo, 1, 100, n => { value.semanal.passo = n; save(); }), '% gastos');
-    week.append(switchButton(`Alerta semanal, ${a.nome}`, value.semanal.ligado, on => { value.semanal.ligado = on; save().then(() => { alertKey = ''; }); }), weekText);
+    week.append(switchButton(`Alerta semanal, ${a.nome}`, value.semanal.ligado, on => { value.semanal.ligado = on; save(); }), weekText);
     box.append(five, week); $('alert-settings').append(box);
   }
 }
@@ -379,7 +379,8 @@ $('new-conversation').onclick = openCreate; $('welcome-create').onclick = openCr
 $('search').addEventListener('input', renderList); $('model-button').onclick = openModel;
 const decide = decisao => action('alerta', {decisao});
 $('alert-continue').onclick = () => decide('continuar'); $('alert-stop').onclick = () => decide('parar');
-$('alert-dialog').addEventListener('cancel', event => { event.preventDefault(); decide('continuar'); });
+// Esc não decide: continuar ou parar é sempre uma escolha explícita.
+$('alert-dialog').addEventListener('cancel', event => event.preventDefault());
 $('settings').onclick = () => { $('settings-error').textContent = ''; $('settings-dialog').showModal(); };
 $('flow-state').onclick = $('settings').onclick;
 $('orchestra-switch').onclick = async () => {

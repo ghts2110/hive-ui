@@ -387,7 +387,7 @@ test('alerta de gasto pausa o agente e deixa continuar ou parar', async ({page})
 	uso(90, janela);
 	await page.waitForTimeout(1500);
 	await expect(page.locator('#alert-dialog')).toBeHidden();
-	uso(70, Math.floor(Date.now() / 1000) + 3 * 3600);
+	uso(70, janela + 600);
 	await page.waitForTimeout(1500);
 	await expect(page.locator('#alert-dialog')).toBeVisible();
 	await page.getByRole('button', {name: 'Parar'}).click();

@@ -294,7 +294,8 @@ const servidor = createServer(async (req, res) => {
 			const dados = JSON.parse(corpo || '{}');
 			if (url.pathname === '/api/conversations') {
 				// Com um limite de gasto já ultrapassado, o alerta vem antes da conversa começar.
-				if (Object.hasOwn(agentes, dados.agente) && (alerta ? (alerta.criar ||= dados) : avaliarAlertas(dados))) return json(res, 202, {alerta: true});
+				if (alerta && (alerta.criar || alerta.agente !== dados.agente)) throw new Error('Responda ao alerta de gasto antes de abrir outra conversa.');
+				if (Object.hasOwn(agentes, dados.agente) && (alerta ? (alerta.criar = dados) : avaliarAlertas(dados))) return json(res, 202, {alerta: true});
 				return json(res, 201, {id: await criar_(dados)});
 			}
 			if (url.pathname !== '/api/action') return json(res, 404, {erro: 'Ação desconhecida.'});
@@ -307,6 +308,8 @@ const servidor = createServer(async (req, res) => {
 			else if (dados.acao === 'selecionar') selecionar(dados.id);
 			else if (dados.acao === 'fechar') {
 				const c = conversas.get(dados.id); if (!c) throw new Error('Conversa encerrada.');
+				// Processo parado não recebe o SIGHUP do fechamento: retoma antes.
+				if (alerta) { for (const p of alerta.pausadas.filter(p => p.pane === c.pane)) sinalizar(p.pids, 'SIGCONT'); alerta.pausadas = alerta.pausadas.filter(p => p.pane !== c.pane); }
 				// Conversa de orquestrador: fecha só o pane, a sessão pode ser do orquestrador.
 				if (c.externa) tmux('kill-pane', '-t', c.pane); else tmux('kill-session', '-t', `=${c.id}`);
 				conversas.delete(c.id);
