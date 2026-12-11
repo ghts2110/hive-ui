@@ -88,12 +88,11 @@ function renderList() {
   $('conversation-count').textContent = state.conversas.length;
   $('pending-count').textContent = state.conversas.filter(c => c.status === 'esperando' || (c.novo && c.id !== state.ativa)).length;
 }
+let flowFechado = false;
 // Agentes de um orquestrador, em colunas pela profundidade de quem delegou a quem.
 function renderFlow() {
   const nodes = state.conversas.filter(c => c.papel || c.de || state.conversas.some(o => o.de === c.id));
-  $('flow').hidden = !nodes.length; if (!nodes.length) return;
-  $('flow-state').textContent = state.config?.repo ? (state.config.ligada ? 'Ligada neste repositório' : 'Desligada neste repositório') : 'Fora de um repositório git';
-  $('flow-state').className = `flow-state${state.config?.ligada ? ' on' : ''}`;
+  $('flow').hidden = !nodes.length || flowFechado; if (!nodes.length) return;
   const depth = new Map();
   const level = c => { if (depth.has(c.id)) return depth.get(c.id); depth.set(c.id, 0); const parent = c.de && nodes.find(o => o.id === c.de); const d = parent ? level(parent) + 1 : 0; depth.set(c.id, d); return d; };
   const columns = []; for (const c of nodes) (columns[level(c)] ||= []).push(c);
@@ -384,8 +383,21 @@ const decide = decisao => action('alerta', {decisao, id: shownAlert});
 $('alert-continue').onclick = () => decide('continuar'); $('alert-stop').onclick = () => decide('parar');
 // Esc não decide: continuar ou parar é sempre uma escolha explícita.
 $('alert-dialog').addEventListener('cancel', event => event.preventDefault());
-$('settings').onclick = () => { $('settings-error').textContent = ''; $('settings-dialog').showModal(); };
-$('flow-state').onclick = $('settings').onclick;
+// A engrenagem também reabre o painel de orquestração fechado no X.
+$('settings').onclick = () => { $('settings-error').textContent = ''; if (flowFechado) { flowFechado = false; renderFlow(); } $('settings-dialog').showModal(); };
+$('flow-close').onclick = () => { flowFechado = true; $('flow').hidden = true; };
+// Altura do painel: arrastar a borda de baixo (ou setas com a borda focada); menor que os cards, a trilha rola.
+const setFlowHeight = h => { $('flow-track').style.height = `${Math.round(Math.min(window.innerHeight * 0.7, Math.max(32, h)))}px`; };
+$('flow-resize').addEventListener('pointerdown', event => {
+  event.preventDefault(); const handle = event.currentTarget; handle.setPointerCapture(event.pointerId);
+  const startY = event.clientY, startH = $('flow-track').getBoundingClientRect().height;
+  const move = e => setFlowHeight(startH + e.clientY - startY);
+  const end = () => { handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', end); handle.removeEventListener('pointercancel', end); };
+  handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', end); handle.addEventListener('pointercancel', end);
+});
+$('flow-resize').addEventListener('keydown', event => {
+  const d = {ArrowUp: -16, ArrowDown: 16}[event.key]; if (!d) return; event.preventDefault(); setFlowHeight($('flow-track').getBoundingClientRect().height + d);
+});
 $('orchestra-switch').onclick = async () => {
   const sw = $('orchestra-switch'); if (sw.disabled) return; sw.disabled = true; $('settings-error').textContent = '';
   try { await api('action', {acao: 'orquestracao', ligada: sw.getAttribute('aria-checked') !== 'true', repo: state.config?.repo}); state = await api('state'); render(); }
