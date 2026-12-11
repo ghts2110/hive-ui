@@ -111,7 +111,7 @@ function renderFlow() {
     }
     track.append(column);
   });
-  track.scrollLeft = rolagem; track.scrollTop = rolagemY; if (foco) track.querySelector(`[data-id="${CSS.escape(foco)}"]`)?.focus();
+  track.scrollLeft = rolagem; track.scrollTop = rolagemY; if (foco) track.querySelector(`[data-id="${CSS.escape(foco)}"]`)?.focus({preventScroll: true});
 }
 let alertKey = '';
 function switchButton(label, checked, onToggle) {
