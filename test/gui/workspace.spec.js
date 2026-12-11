@@ -1,7 +1,7 @@
 import {test, expect} from '@playwright/test';
 import {_electron as electron} from 'playwright';
 import {spawn, execFileSync} from 'node:child_process';
-import {mkdtemp, mkdir, writeFile, rm, realpath} from 'node:fs/promises';
+import {mkdtemp, mkdir, writeFile, readFile, rm, realpath} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {once} from 'node:events';
@@ -423,6 +423,16 @@ test('alerta de gasto pausa o agente e deixa continuar ou parar', async ({page})
 	await page.waitForTimeout(1500);
 	await expect(page.locator('#alert-dialog')).toBeHidden();
 	await page.getByRole('button', {name: 'Configurações', exact: true}).click();
+	await page.getByRole('tab', {name: 'Alertas de gasto'}).click();
+	// Os limites se ajustam arrastando o slider; o valor vale ao soltar.
+	const slider = page.locator('.alert-agent.claude').getByRole('slider', {name: 'Em menos de'});
+	const caixa = await slider.boundingBox();
+	await page.mouse.click(caixa.x + caixa.width * 0.75, caixa.y + caixa.height / 2);
+	const salvo = async () => { try { return JSON.parse(await readFile(join(pasta, 'cache/hive-ui/alertas.json'), 'utf8')).claude?.cinco?.min; } catch { return undefined; } };
+	await expect.poll(salvo).toBeGreaterThan(200);
+	await expect(page.locator('.alert-agent.claude .slider-value').nth(1)).toHaveText(/^\dh\d\d$/);
+	await slider.fill('150'); await slider.dispatchEvent('change');
+	await expect.poll(salvo).toBe(150);
 	await page.getByRole('switch', {name: 'Alerta da janela de 5h, Claude Code'}).click();
 	await expect(page.locator('#alert-dialog')).toBeVisible({timeout: 8000});
 	await expect(page.locator('#alert-title')).toContainText('Você já gastou 80% da janela de 5h em 2h00');
