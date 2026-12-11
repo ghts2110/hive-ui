@@ -83,7 +83,7 @@ function renderList() {
   if (!items.length) list.append(el('p', 'empty-list', query ? 'Nenhuma conversa encontrada.' : 'Seu próximo projeto começa com uma conversa. Use o + acima para começar.'));
   for (const [c, nivel] of emArvore(items)) {
     const button = el('button', `conversation-card${c.id === state.ativa ? ' active' : ''}`);
-    if (nivel) { button.classList.add('child'); button.style.setProperty('--nivel', nivel); }
+    if (nivel) { button.classList.add('child'); button.style.setProperty('--nivel', Math.min(nivel, 4)); } // recuo para no 4º nível, o card segue legível
     button.dataset.id = c.id; button.setAttribute('aria-current', c.id === state.ativa ? 'true' : 'false');
     button.title = `${c.titulo} · ${agentInfo(c.agente)?.nome} · ${c.pasta}`;
     const info = el('div'); info.append(el('div', 'conversation-title', c.titulo));
@@ -441,7 +441,8 @@ function askClose() { if (!current()) return; closingId = current().id; $('close
 function stepConversation(step) {
   const list = state && emArvore(naBusca()).map(([c]) => c); if (!list?.length) return;
   const i = list.findIndex(c => c.id === state.ativa);
-  action('selecionar', {id: list[i < 0 ? (step > 0 ? 0 : list.length - 1) : (i + step + list.length) % list.length].id});
+  const destino = list[i < 0 ? (step > 0 ? 0 : list.length - 1) : (i + step + list.length) % list.length];
+  if (destino.id !== state.ativa) action('selecionar', {id: destino.id});
 }
 $('close-conversation').onclick = askClose;
 $('confirm-close').onclick = async () => { if (!closingId) return; await action('fechar', {id: closingId}); $('close-dialog').close(); };
