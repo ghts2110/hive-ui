@@ -72,11 +72,13 @@ function emArvore(items) {
   for (const c of items) colocar(c, 0); // sobras de um ciclo em `de`
   return ordem;
 }
+// As conversas que a busca deixa à vista, na ordem da sidebar.
+const naBusca = () => { const query = $('search').value.toLocaleLowerCase('pt-BR'); return state.conversas.filter(c => `${c.titulo} ${agentInfo(c.agente)?.nome} ${c.pasta}`.toLocaleLowerCase('pt-BR').includes(query)); };
 function renderList() {
   if (!state) return;
   const query = $('search').value.toLocaleLowerCase('pt-BR');
   const list = $('conversation-list'); list.replaceChildren();
-  const items = state.conversas.filter(c => `${c.titulo} ${agentInfo(c.agente)?.nome} ${c.pasta}`.toLocaleLowerCase('pt-BR').includes(query));
+  const items = naBusca();
   list.append(el('div', 'list-label', query ? 'RESULTADOS' : 'NESTA SESSÃO'));
   if (!items.length) list.append(el('p', 'empty-list', query ? 'Nenhuma conversa encontrada.' : 'Seu próximo projeto começa com uma conversa. Use o + acima para começar.'));
   for (const [c, nivel] of emArvore(items)) {
@@ -437,7 +439,7 @@ $('voice-button').onclick = () => action('voz'); $('mic-button').onclick = () =>
 $('dismiss-notice').onclick = () => action('aviso');
 function askClose() { if (!current()) return; closingId = current().id; $('close-dialog').showModal(); $('confirm-close').focus(); }
 function stepConversation(step) {
-  const list = state && emArvore(state.conversas).map(([c]) => c); if (!list || list.length < 2) return;
+  const list = state && emArvore(naBusca()).map(([c]) => c); if (!list?.length) return;
   const i = list.findIndex(c => c.id === state.ativa);
   action('selecionar', {id: list[i < 0 ? (step > 0 ? 0 : list.length - 1) : (i + step + list.length) % list.length].id});
 }

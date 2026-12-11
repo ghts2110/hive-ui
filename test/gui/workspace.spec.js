@@ -355,6 +355,12 @@ test('engrenagem liga a orquestração no repositório e o fluxo mostra os agent
 	await expect(page.locator('.conversation-card.active')).toContainText('Agente executa');
 	await page.keyboard.press('Alt+ArrowDown');
 	await expect(page.locator('.conversation-card.active')).toContainText('Agente revisa');
+	// Com a busca ativa, só passa pelas conversas à vista: do revisor volta ao planejador.
+	await page.locator('#search').fill('Agente');
+	await page.locator('.conversation-card', {hasText: 'Agente revisa'}).focus();
+	await page.keyboard.press('Alt+ArrowDown');
+	await expect(page.locator('.conversation-card.active')).toContainText('Agente planeja');
+	await page.locator('#search').fill('');
 	await page.locator('.conversation-card').filter({hasNotText: /Agente|Outra conversa/}).first().click();
 	// A conversa comum segue ativa: o painel pertence à orquestração e só aparece nela.
 	await expect(page.locator('.conversation-card', {hasText: 'Agente planeja'})).toHaveCount(1);
