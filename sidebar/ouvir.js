@@ -84,8 +84,8 @@ const inventadas = /amara\.org|\blegendas?\b|inscreva-se|obrigad[oa] por assisti
 // Numa fala curta (um estalo, uma respiração) ele também solta só um enchimento
 // ("e", "aí"): isso não é fala de verdade. E ao fim de uma fala real acrescenta
 // um "e" ou "aí" solto, que é tirado.
-const enchimento = /^\P{L}*(e|aí|ai|ah|hã|hum|hm|tá)\P{L}*$/iu;
-const sobra = /[\s,.…]+(e|aí|ai)[\s.…]*$/iu;
+const enchimento = /^\P{L}*(e|aí|ai)\P{L}*$/iu;
+const sobra = /[\s,.…]+(e|aí|ai)[\s.…,?!]*$/iu;
 const curta = taxa * 1.5;
 
 // Uma transcrição por vez, na ordem das falas.
