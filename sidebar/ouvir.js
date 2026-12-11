@@ -81,16 +81,25 @@ const vad = new sherpa.Vad({
 // O Whisper inventa frases em ruído e silêncio (vícios das legendas com que
 // foi treinado): essas nunca são o que foi dito.
 const inventadas = /amara\.org|\blegendas?\b|inscreva-se|obrigad[oa] por assistir|^\W*$/i;
+// Numa fala curta (um estalo, uma respiração) ele também solta só um enchimento
+// ("e", "aí"): isso não é fala de verdade. E ao fim de uma fala real acrescenta
+// um "e" ou "aí" solto, que é tirado.
+const enchimento = /^[\s\p{P}]*(e|aí|ai)[\s\p{P}]*$/iu;
+const sobra = /(?:\s+|(?<=[.…!?])\s*)(e|aí|ai)[\s.…,?!]*$/iu;
+const curta = taxa * 1.5;
 
 // Uma transcrição por vez, na ordem das falas.
 let fila = Promise.resolve();
-function transcrever(amostras) {
+function transcrever(amostras, duracao) {
+	const curtaDemais = duracao < curta;
 	fila = fila.then(async () => {
 		const stream = reconhecedor.createStream();
 		stream.acceptWaveform({sampleRate: taxa, samples: amostras});
 		await reconhecedor.decodeAsync(stream);
-		const texto = reconhecedor.getResult(stream).text.trim();
-		if (texto && !inventadas.test(texto)) avisar({evento: 'texto', texto});
+		const bruto = reconhecedor.getResult(stream).text.trim();
+		if (!bruto || inventadas.test(bruto) || (curtaDemais && enchimento.test(bruto))) return;
+		const texto = bruto.replace(sobra, '').replace(/[,\s]+$/, '');
+		if (texto) avisar({evento: 'texto', texto});
 	}).catch(() => {});
 }
 // O VAD só marca o começo da fala uns décimos depois dele: a primeira
@@ -111,14 +120,18 @@ function trecho(de, ate) {
 	}
 	return saida;
 }
+// Onde a última fala colhida acabou: o meio segundo devolvido à próxima não
+// pode voltar antes disso, senão repete o fim da fala anterior.
+let fimAnterior = 0;
 function colher() {
 	while (!vad.isEmpty()) {
 		const {samples, start} = vad.front(false);
-		const antes = trecho(Math.max(0, start - margem), start);
+		const antes = trecho(Math.max(fimAnterior, start - margem), start);
+		fimAnterior = start + samples.length;
 		const fala = new Float32Array(antes.length + samples.length);
 		fala.set(antes);
 		fala.set(samples, antes.length);
-		transcrever(fala);
+		transcrever(fala, samples.length);
 		vad.pop();
 	}
 }
