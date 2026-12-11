@@ -346,6 +346,8 @@ test('engrenagem liga a orquestração no repositório e o fluxo mostra os agent
 	await expect(page.locator('#flow-state')).toHaveText('Ligada neste repositório');
 	await expect.poll(async () => (await page.locator('.role-chip').allTextContents()).sort()).toEqual(['Executa', 'Planeja', 'Revisa']);
 	await expect(page.locator('.flow-col')).toHaveCount(3);
+	// O Codex marcado na mão fica com o título padrão do pane: vale o @titulo do orquestrador.
+	await expect(page.locator('.conversation-card', {hasText: 'Agente revisa'})).toHaveCount(1);
 	await page.locator('.flow-node', {hasText: 'Revisa'}).click();
 	await expect(page.locator('#agent-name')).toHaveText('Codex');
 	await expect(page.locator('.flow-node.active')).toContainText('Revisa');
