@@ -122,6 +122,12 @@ Agentes abertos por um orquestrador aparecem na lista como conversas, com o pape
 - `@papel`: `planeja`, `executa` ou `revisa`;
 - `@de`: o id do pane (`%3`) do agente que delegou a este.
 
+Detalhes para quem escreve o orquestrador:
+
+- **Abrir agentes como o hive:** criar uma sessão do tmux rodando `bin/conversa` com o ambiente acima (o mesmo que `criar_()` em `gui/server.js` faz) basta; o hive não precisa ser alterado. Cada agente headless (`claude -p`) não passa por `bin/conversa`: marque o pane na mão, como descrito acima.
+- **Número do `@conversa`:** o `bin/conversa` numera por sessão do tmux (`@proxima`, a partir de 1), então duas sessões têm números repetidos. Isso não conflita: a interface só confere se `@conversa` não está vazio e identifica cada conversa pelo id do pane. Num pane marcado na mão, qualquer valor não vazio serve (por exemplo, `1`).
+- **Codex:** o título vem do título do terminal, que o Codex escreve sozinho, então aparece em qualquer pane marcado com `@ia codex`. O status (trabalhando, aguardando, pronto) vem dos hooks que só o `bin/conversa` passa ao Codex; num pane marcado na mão, o status fica em "Aberta" até o orquestrador definir `@status` (`trabalhando`, `esperando` ou `pronto`).
+
 ### Alertas de gasto
 
 Nas configurações (engrenagem), cada agente tem dois alertas, ambos desligados por padrão: **janela de 5h** (mais de 50% gastos em menos de 2h30) e **semanal** (a cada 20% gastos). Os valores são ajustáveis e ficam em `~/.cache/hive-ui/alertas.json`. Ao disparar, o que o agente está executando é pausado e o hive pergunta se você quer continuar ou parar. Depois de continuar, a janela de 5h só pergunta de novo quando renovar; a semanal, ao gastar mais um passo. Abrir uma conversa com o limite já ultrapassado também mostra o alerta antes. Sem dado de uso (antes da primeira resposta), nada alerta. O hive pausa os processos que o agente executa; um agente rodando direto no pane (conversa externa) o sistema não deixa pausar, e o alerta avisa isso.
