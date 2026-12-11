@@ -343,7 +343,7 @@ test('engrenagem liga a orquestração no repositório e o fluxo mostra os agent
 	abrir('orq-revisa', 'codex', 'revisa', executor);
 	await expect(page.locator('#flow')).toBeVisible();
 	await expect(page.locator('.flow-node')).toHaveCount(3);
-	await expect(page.locator('#flow-state')).toHaveText('Ligada neste repositório');
+	await expect(page.locator('#flow-state')).toHaveCount(0);
 	await expect.poll(async () => (await page.locator('.role-chip').allTextContents()).sort()).toEqual(['Executa', 'Planeja', 'Revisa']);
 	await expect(page.locator('.flow-col')).toHaveCount(3);
 	// O Codex marcado na mão fica com o título padrão do pane: vale o @titulo do orquestrador.
@@ -351,7 +351,18 @@ test('engrenagem liga a orquestração no repositório e o fluxo mostra os agent
 	await page.locator('.flow-node', {hasText: 'Revisa'}).click();
 	await expect(page.locator('#agent-name')).toHaveText('Codex');
 	await expect(page.locator('.flow-node.active')).toContainText('Revisa');
+	// Altura: arrastar a borda muda a trilha; o X fecha e a engrenagem reabre.
+	const trilha = page.locator('#flow-track');
+	const alturaInicial = (await trilha.boundingBox()).height;
+	const borda = await page.locator('#flow-resize').boundingBox();
+	await page.mouse.move(borda.x + borda.width / 2, borda.y + borda.height / 2); await page.mouse.down();
+	await page.mouse.move(borda.x + borda.width / 2, borda.y + borda.height / 2 - 60, {steps: 5}); await page.mouse.up();
+	expect((await trilha.boundingBox()).height).toBeLessThan(alturaInicial);
+	expect(await trilha.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
 	await page.screenshot({path: process.env.HIVE_SHOT || 'test-results/orquestracao.png'});
+	await page.locator('#flow-close').click();
+	await expect(page.locator('#flow')).toBeHidden();
+	await page.locator('#settings').click(); await expect(page.locator('#flow')).toBeVisible(); await page.keyboard.press('Escape');
 	for (const nome of ['orq-planeja', 'orq-executa', 'orq-revisa']) tmux('kill-session', '-t', `=${nome}`);
 	await expect(page.locator('#flow')).toBeHidden();
 	await expect(page.locator('.conversation-card')).toHaveCount(antes);

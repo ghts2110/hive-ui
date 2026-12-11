@@ -88,16 +88,16 @@ function renderList() {
   $('conversation-count').textContent = state.conversas.length;
   $('pending-count').textContent = state.conversas.filter(c => c.status === 'esperando' || (c.novo && c.id !== state.ativa)).length;
 }
+let flowFechado = false;
 // Agentes de um orquestrador, em colunas pela profundidade de quem delegou a quem.
 function renderFlow() {
   const nodes = state.conversas.filter(c => c.papel || c.de || state.conversas.some(o => o.de === c.id));
-  $('flow').hidden = !nodes.length; if (!nodes.length) return;
-  $('flow-state').textContent = state.config?.repo ? (state.config.ligada ? 'Ligada neste repositório' : 'Desligada neste repositório') : 'Fora de um repositório git';
-  $('flow-state').className = `flow-state${state.config?.ligada ? ' on' : ''}`;
+  if (!nodes.length) flowFechado = false;
+  $('flow').hidden = !nodes.length || flowFechado; if (!nodes.length) return;
   const depth = new Map();
   const level = c => { if (depth.has(c.id)) return depth.get(c.id); depth.set(c.id, 0); const parent = c.de && nodes.find(o => o.id === c.de); const d = parent ? level(parent) + 1 : 0; depth.set(c.id, d); return d; };
   const columns = []; for (const c of nodes) (columns[level(c)] ||= []).push(c);
-  const track = $('flow-track'); const rolagem = track.scrollLeft; const foco = document.activeElement?.closest?.('.flow-node')?.dataset.id; track.replaceChildren();
+  const track = $('flow-track'); const rolagem = track.scrollLeft, rolagemY = track.scrollTop; const foco = document.activeElement?.closest?.('.flow-node')?.dataset.id; track.replaceChildren();
   columns.filter(Boolean).forEach((group, i) => {
     if (i) { const link = el('div', `flow-link${group.some(c => c.status === 'trabalhando') ? ' busy' : ''}`); link.setAttribute('aria-hidden', 'true'); link.append(glyph('arrow')); track.append(link); }
     const column = el('div', 'flow-col');
@@ -111,7 +111,7 @@ function renderFlow() {
     }
     track.append(column);
   });
-  track.scrollLeft = rolagem; if (foco) track.querySelector(`[data-id="${CSS.escape(foco)}"]`)?.focus();
+  track.scrollLeft = rolagem; track.scrollTop = rolagemY; if (foco) track.querySelector(`[data-id="${CSS.escape(foco)}"]`)?.focus({preventScroll: true});
 }
 let alertKey = '';
 function switchButton(label, checked, onToggle) {
@@ -384,8 +384,22 @@ const decide = decisao => action('alerta', {decisao, id: shownAlert});
 $('alert-continue').onclick = () => decide('continuar'); $('alert-stop').onclick = () => decide('parar');
 // Esc não decide: continuar ou parar é sempre uma escolha explícita.
 $('alert-dialog').addEventListener('cancel', event => event.preventDefault());
-$('settings').onclick = () => { $('settings-error').textContent = ''; $('settings-dialog').showModal(); };
-$('flow-state').onclick = $('settings').onclick;
+// A engrenagem também reabre o painel de orquestração fechado no X.
+$('settings').onclick = () => { $('settings-error').textContent = ''; if (flowFechado) { flowFechado = false; renderFlow(); } $('settings-dialog').showModal(); };
+$('flow-close').onclick = () => { flowFechado = true; $('flow').hidden = true; $('settings').focus(); };
+// Altura do painel: arrastar a borda de baixo (ou setas com a borda focada); menor que os cards, a trilha rola.
+const setFlowHeight = h => { $('flow-track').style.height = `${Math.round(Math.min(window.innerHeight * 0.7, Math.max(32, h)))}px`; };
+let arrastando = null;
+$('flow-resize').addEventListener('pointerdown', event => {
+  if (arrastando !== null) return; event.preventDefault(); const handle = event.currentTarget; handle.setPointerCapture(event.pointerId); arrastando = event.pointerId;
+  const startY = event.clientY, startH = $('flow-track').getBoundingClientRect().height;
+  const move = e => { if (e.pointerId === arrastando) setFlowHeight(startH + e.clientY - startY); };
+  const end = e => { if (e.pointerId !== arrastando) return; arrastando = null; handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', end); handle.removeEventListener('pointercancel', end); };
+  handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', end); handle.addEventListener('pointercancel', end);
+});
+$('flow-resize').addEventListener('keydown', event => {
+  const d = {ArrowUp: -16, ArrowDown: 16}[event.key]; if (!d) return; event.preventDefault(); setFlowHeight($('flow-track').getBoundingClientRect().height + d);
+});
 $('orchestra-switch').onclick = async () => {
   const sw = $('orchestra-switch'); if (sw.disabled) return; sw.disabled = true; $('settings-error').textContent = '';
   try { await api('action', {acao: 'orquestracao', ligada: sw.getAttribute('aria-checked') !== 'true', repo: state.config?.repo}); state = await api('state'); render(); }
