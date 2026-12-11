@@ -136,9 +136,9 @@ function switchButton(label, checked, onToggle) {
   sw.onclick = () => onToggle(!checked); return sw;
 }
 // Slider arrastável: o texto acompanha enquanto arrasta; salva só ao soltar.
-function sliderField(label, value, min, max, show, onChange) {
+function sliderField(label, name, value, min, max, show, onChange) {
   const box = el('label', 'slider'); const head = el('span', 'slider-head'); const out = el('output', 'slider-value');
-  const input = el('input'); input.type = 'range'; input.min = min; input.max = max; input.step = 1; input.value = value; input.setAttribute('aria-label', label);
+  const input = el('input'); input.type = 'range'; input.min = min; input.max = max; input.step = 1; input.value = value; input.setAttribute('aria-label', name);
   const paint = () => { const n = Number(input.value); out.textContent = show(n); input.setAttribute('aria-valuetext', show(n)); input.style.setProperty('--fill', `${(n - min) / (max - min) * 100}%`); };
   input.addEventListener('input', paint); input.addEventListener('change', () => onChange(Number(input.value)));
   paint(); head.append(el('span', '', label), out); box.append(head, input); return box;
@@ -153,20 +153,23 @@ function alertRule(title, hint, switchLabel, on, onToggle, sliders) {
 function renderAlertSettings() {
   const agents = state.agentes.filter(a => a.instalado); const key = JSON.stringify([state.alertas, agents.map(a => a.id)]);
   if (key === alertKey || $('alert-settings').contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return; alertKey = key;
+  const focused = $('alert-settings').contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') : null;
   $('alert-settings').replaceChildren();
   for (const a of agents) {
     const value = structuredClone(state.alertas[a.id]);
     const save = () => api('action', {acao: 'alertas', agente: a.id, valor: value}).catch(error => { $('settings-error').textContent = error.message; });
     const col = el('div', `alert-agent ${a.id}`); col.append(el('h3', '', a.nome));
     col.append(alertRule('Janela de 5h', 'Avisa se gastar rápido no começo da janela', `Alerta da janela de 5h, ${a.nome}`, value.cinco.ligado, on => { value.cinco.ligado = on; save(); }, [
-      sliderField('Gasto acima de', value.cinco.pct, 1, 99, n => `${n}%`, n => { value.cinco.pct = n; save(); }),
-      sliderField('Em menos de', value.cinco.min, 5, 299, minutesText, n => { value.cinco.min = n; save(); }),
+      sliderField('Gasto acima de', `Gasto acima de, janela de 5h, ${a.nome}`, value.cinco.pct, 1, 99, n => `${n}%`, n => { value.cinco.pct = n; save(); }),
+      sliderField('Em menos de', `Em menos de, janela de 5h, ${a.nome}`, value.cinco.min, 5, 299, minutesText, n => { value.cinco.min = n; save(); }),
     ]));
     col.append(alertRule('Limite semanal', 'Avisa a cada fatia gasta do limite', `Alerta semanal, ${a.nome}`, value.semanal.ligado, on => { value.semanal.ligado = on; save(); }, [
-      sliderField('Avisar a cada', value.semanal.passo, 1, 100, n => `${n}%`, n => { value.semanal.passo = n; save(); }),
+      sliderField('Avisar a cada', `Avisar a cada, limite semanal, ${a.nome}`, value.semanal.passo, 1, 100, n => `${n}%`, n => { value.semanal.passo = n; save(); }),
     ]));
     $('alert-settings').append(col);
   }
+  // O switch é refeito quando o servidor confirma: devolve o foco a ele para quem usa o teclado.
+  if (focused) [...$('alert-settings').querySelectorAll('[aria-label]')].find(e => e.getAttribute('aria-label') === focused)?.focus();
 }
 function renderAlert() {
   const a = state.alerta; const dialog = $('alert-dialog');
@@ -414,7 +417,7 @@ $('alert-continue').onclick = () => decide('continuar'); $('alert-stop').onclick
 // Esc não decide: continuar ou parar é sempre uma escolha explícita.
 $('alert-dialog').addEventListener('cancel', event => event.preventDefault());
 // A engrenagem também reabre o painel de orquestração fechado no X.
-$('settings').onclick = () => { $('settings-error').textContent = ''; if (flowFechados.delete(flowRaiz)) renderFlow(); $('settings-dialog').showModal(); };
+$('settings').onclick = () => { $('settings-error').textContent = ''; if (flowFechados.delete(flowRaiz)) renderFlow(); selectSettingsTab(settingsTabs[0]); $('settings-dialog').showModal(); };
 $('flow-close').onclick = () => { if (flowRaiz) flowFechados.add(flowRaiz); $('flow').hidden = true; $('settings').focus(); };
 // Altura do painel: arrastar a borda de baixo (ou setas com a borda focada); menor que os cards, a trilha rola.
 // Mínimo: o card mais alto inteiro (nunca corta no meio). Máximo: a coluna mais alta, sem espaço sobrando.
@@ -451,8 +454,8 @@ function selectSettingsTab(tab, focus) {
 settingsTabs.forEach((tab, i) => {
   tab.onclick = () => selectSettingsTab(tab);
   tab.addEventListener('keydown', event => {
-    const d = {ArrowRight: 1, ArrowLeft: -1}[event.key]; if (!d) return; event.preventDefault();
-    selectSettingsTab(settingsTabs[(i + d + settingsTabs.length) % settingsTabs.length], true);
+    const n = settingsTabs.length; const alvo = {ArrowRight: (i + 1) % n, ArrowLeft: (i - 1 + n) % n, Home: 0, End: n - 1}[event.key];
+    if (alvo === undefined) return; event.preventDefault(); selectSettingsTab(settingsTabs[alvo], true);
   });
 });
 $('help').onclick = () => $('help-dialog').showModal();

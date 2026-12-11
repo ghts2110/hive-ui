@@ -431,7 +431,8 @@ test('alerta de gasto pausa o agente e deixa continuar ou parar', async ({page})
 	const salvo = async () => { try { return JSON.parse(await readFile(join(pasta, 'cache/hive-ui/alertas.json'), 'utf8')).claude?.cinco?.min; } catch { return undefined; } };
 	await expect.poll(salvo).toBeGreaterThan(200);
 	await expect(page.locator('.alert-agent.claude .slider-value').nth(1)).toHaveText(/^\dh\d\d$/);
-	await slider.fill('150'); await slider.dispatchEvent('change');
+	// Volta ao padrão (2h30): o alerta abaixo espera "80% em 2h00" dentro da janela.
+	await slider.fill('150');
 	await expect.poll(salvo).toBe(150);
 	await page.getByRole('switch', {name: 'Alerta da janela de 5h, Claude Code'}).click();
 	await expect(page.locator('#alert-dialog')).toBeVisible({timeout: 8000});
