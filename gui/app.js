@@ -389,11 +389,12 @@ $('settings').onclick = () => { $('settings-error').textContent = ''; if (flowFe
 $('flow-close').onclick = () => { flowFechado = true; $('flow').hidden = true; $('settings').focus(); };
 // Altura do painel: arrastar a borda de baixo (ou setas com a borda focada); menor que os cards, a trilha rola.
 const setFlowHeight = h => { $('flow-track').style.height = `${Math.round(Math.min(window.innerHeight * 0.7, Math.max(32, h)))}px`; };
+let arrastando = null;
 $('flow-resize').addEventListener('pointerdown', event => {
-  event.preventDefault(); const handle = event.currentTarget; handle.setPointerCapture(event.pointerId);
+  if (arrastando !== null) return; event.preventDefault(); const handle = event.currentTarget; handle.setPointerCapture(event.pointerId); arrastando = event.pointerId;
   const startY = event.clientY, startH = $('flow-track').getBoundingClientRect().height;
-  const move = e => setFlowHeight(startH + e.clientY - startY);
-  const end = () => { handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', end); handle.removeEventListener('pointercancel', end); };
+  const move = e => { if (e.pointerId === arrastando) setFlowHeight(startH + e.clientY - startY); };
+  const end = e => { if (e.pointerId !== arrastando) return; arrastando = null; handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', end); handle.removeEventListener('pointercancel', end); };
   handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', end); handle.addEventListener('pointercancel', end);
 });
 $('flow-resize').addEventListener('keydown', event => {
