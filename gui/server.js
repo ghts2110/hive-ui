@@ -126,6 +126,8 @@ function selecionar(id) {
 	if (ativa !== id) { anterior = ativa; ditado.desligar(true); leitor?.calar(); }
 	ativa = id;
 	tmux('set', '-g', '@sidebar', conversa.pane);
+	// Reclicar na conversa já ativa não reconecta o terminal: traz o pane dela de volta se um orquestrador ativou outra janela.
+	try { tmux('select-window', '-t', conversa.pane); tmux('select-pane', '-t', conversa.pane); } catch {}
 	tmux('set', '-pu', '-t', conversa.pane, '@novo');
 	leitor?.seguir(conversa.transcript);
 
@@ -369,12 +371,13 @@ servidor.on('upgrade', (req, conexao, head) => {
 ws.on('connection', (cliente, id) => {
 	let terminal;
 	try {
-		// Numa sessão compartilhada, o terminal mostra o pane da conversa clicada, não o que já estava ativo.
-		const externa = conversas.get(id);
-		if (externa?.externa) { tmux('select-window', '-t', externa.pane); tmux('select-pane', '-t', externa.pane); }
+		// O terminal mostra o pane da conversa clicada, não o que já estava ativo: numa sessão
+		// compartilhada, ou quando um orquestrador abre outra janela (ex.: review do Codex) na sessão.
+		const alvo = conversas.get(id);
+		try { tmux('select-window', '-t', alvo.pane); tmux('select-pane', '-t', alvo.pane); } catch {}
 		const ambiente = {...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor'};
 		delete ambiente.TMUX;
-		terminal = pty.spawn('tmux', ['-L', socket, 'attach-session', '-t', `=${conversas.get(id).sessao || id}`], {name: 'xterm-256color', cols: 110, rows: 32, env: ambiente, cwd: pastaInicial});
+		terminal = pty.spawn('tmux', ['-L', socket, 'attach-session', '-t', `=${alvo.sessao || id}`], {name: 'xterm-256color', cols: 110, rows: 32, env: ambiente, cwd: pastaInicial});
 	} catch { cliente.close(1011, 'Não foi possível abrir o terminal.'); return; }
 	const saida = terminal.onData(dados => {
 		if (cliente.readyState !== 1) return;
