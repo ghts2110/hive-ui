@@ -113,7 +113,45 @@ function renderFlow() {
   });
   track.scrollLeft = rolagem; if (foco) track.querySelector(`[data-id="${CSS.escape(foco)}"]`)?.focus();
 }
+let alertKey = '';
+function switchButton(label, checked, onToggle) {
+  const sw = el('button', 'switch'); sw.type = 'button'; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', String(checked)); sw.setAttribute('aria-label', label); sw.append(el('span'));
+  sw.onclick = () => onToggle(!checked); return sw;
+}
+function numberField(label, value, min, max, onChange) {
+  const input = el('input', 'number-field'); input.type = 'number'; input.min = min; input.max = max; input.value = value; input.setAttribute('aria-label', label);
+  input.addEventListener('change', () => { const n = Number(input.value); if (Number.isFinite(n)) onChange(Math.min(max, Math.max(min, Math.round(n)))); }); return input;
+}
+// Um bloco por agente instalado; só é refeito quando a configuração muda, para não tirar o foco dos campos.
+function renderAlertSettings() {
+  const agents = state.agentes.filter(a => a.instalado); const key = JSON.stringify([state.alertas, agents.map(a => a.id)]);
+  if (key === alertKey || $('alert-settings').contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return; alertKey = key;
+  $('alert-settings').replaceChildren();
+  for (const a of agents) {
+    const value = structuredClone(state.alertas[a.id]);
+    const save = () => api('action', {acao: 'alertas', agente: a.id, valor: value}).catch(error => { $('settings-error').textContent = error.message; });
+    const box = el('div', 'alert-box'); box.append(el('strong', '', a.nome));
+    const five = el('div', 'alert-row'); const fiveText = el('span');
+    fiveText.append('Janela de 5h: avisar acima de ', numberField('Percentual da janela de 5h', value.cinco.pct, 1, 99, n => { value.cinco.pct = n; save(); }), '% em menos de ', numberField('Minutos da janela de 5h', value.cinco.min, 5, 299, n => { value.cinco.min = n; save(); }), ' min');
+    five.append(switchButton(`Alerta da janela de 5h, ${a.nome}`, value.cinco.ligado, on => { value.cinco.ligado = on; save(); }), fiveText);
+    const week = el('div', 'alert-row'); const weekText = el('span');
+    weekText.append('Semanal: avisar a cada ', numberField('Passo do limite semanal', value.semanal.passo, 1, 100, n => { value.semanal.passo = n; save(); }), '% gastos');
+    week.append(switchButton(`Alerta semanal, ${a.nome}`, value.semanal.ligado, on => { value.semanal.ligado = on; save(); }), weekText);
+    box.append(five, week); $('alert-settings').append(box);
+  }
+}
+function renderAlert() {
+  const a = state.alerta; const dialog = $('alert-dialog');
+  if (!a) { shownAlert = null; if (dialog.open) dialog.close(); return; }
+  if (dialog.open && shownAlert === a.id) return;
+  shownAlert = a.id;
+  const gastos = a.tipo === 'cinco' ? `${a.pct}% da janela de 5h em ${Math.floor(a.minutos / 60)}h${String(a.minutos % 60).padStart(2, '0')}` : `${a.pct}% do limite semanal`;
+  $('alert-title').textContent = `Você já gastou ${gastos}.`;
+  $('alert-text').textContent = `${a.criando ? `A nova conversa do ${a.nome} só começa se você continuar. ` : ''}${a.pausado ? `O que o ${a.nome} está executando ficou pausado.` : `Não foi possível pausar o que o ${a.nome} executa.`} Quer continuar ou parar?`;
+  if (!dialog.open) dialog.showModal(); $('alert-continue').focus();
+}
 function renderSettings() {
+  renderAlertSettings(); renderAlert();
   const config = state.config || {}; const sw = $('orchestra-switch');
   sw.setAttribute('aria-checked', String(Boolean(config.ligada))); sw.disabled = !config.repo;
   $('settings-repo').textContent = config.repo ? config.repo : 'A pasta da conversa atual não está num repositório git.';
@@ -341,6 +379,11 @@ $('model-form').addEventListener('submit', async event => {
 $('custom-model').addEventListener('input', () => { if ($('custom-model').value) document.querySelectorAll('input[name=model]').forEach(radio => { radio.checked = false; }); });
 $('new-conversation').onclick = openCreate; $('welcome-create').onclick = openCreate;
 $('search').addEventListener('input', renderList); $('model-button').onclick = openModel;
+let shownAlert = null;
+const decide = decisao => action('alerta', {decisao, id: shownAlert});
+$('alert-continue').onclick = () => decide('continuar'); $('alert-stop').onclick = () => decide('parar');
+// Esc não decide: continuar ou parar é sempre uma escolha explícita.
+$('alert-dialog').addEventListener('cancel', event => event.preventDefault());
 $('settings').onclick = () => { $('settings-error').textContent = ''; $('settings-dialog').showModal(); };
 $('flow-state').onclick = $('settings').onclick;
 $('orchestra-switch').onclick = async () => {
@@ -365,7 +408,7 @@ $('close-conversation').onclick = askClose;
 $('confirm-close').onclick = async () => { if (!closingId) return; await action('fechar', {id: closingId}); $('close-dialog').close(); };
 document.querySelectorAll('[data-dismiss]').forEach(button => { button.onclick = () => button.closest('dialog').close(); });
 document.querySelectorAll('dialog').forEach(dialog => {
-  dialog.addEventListener('click', event => { if (event.target !== dialog) return; const r = dialog.getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) dialog.close(); });
+  dialog.addEventListener('click', event => { if (event.target !== dialog || dialog.id === 'alert-dialog') return; const r = dialog.getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) dialog.close(); });
   dialog.addEventListener('close', () => terminal?.focus());
 });
 function handleShortcut(event) {

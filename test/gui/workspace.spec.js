@@ -355,3 +355,43 @@ test('engrenagem liga a orquestração no repositório e o fluxo mostra os agent
 	await expect(page.locator('.conversation-card')).toHaveCount(antes);
 	execFileSync('git', ['-C', pasta, 'config', '--unset', 'orchestra.codexReview']);
 });
+
+test('alerta de gasto pausa o agente e deixa continuar ou parar', async ({page}) => {
+	const tmux = (...args) => execFileSync('tmux', ['-L', `hive-gui-${servidor.pid}`, ...args], {encoding: 'utf8'}).trim();
+	const api = (caminho, dados) => fetch(`${origin}/api/${caminho}`, {method: 'POST', headers: {Authorization: `Bearer ${key}`, 'Content-Type': 'application/json'}, body: JSON.stringify(dados)});
+	await api('conversations', {agente: 'claude', pasta});
+	await page.goto(link);
+	await expect(page.locator('.conversation-card').first()).toBeVisible();
+	const pane = tmux('list-panes', '-a', '-F', '#{pane_id} #{@ia}').split('\n').find(l => l.endsWith('claude')).split(' ')[0];
+	tmux('set', '-p', '-t', pane, '@status', 'trabalhando');
+	const parados = () => {
+		const raiz = tmux('display', '-p', '-t', pane, '#{pane_pid}');
+		return execFileSync('ps', ['-A', '-o', 'pid=,ppid=,stat='], {encoding: 'utf8'}).split('\n').map(l => l.trim().split(/\s+/)).filter(([, ppid, stat]) => ppid === raiz && stat?.startsWith('T')).length;
+	};
+	const uso = (pct, janela) => tmux('set', '-g', '@uso', `${pct} ${janela} 0 ${Math.floor(Date.now() / 1000) + 86400}`);
+	const janela = Math.floor(Date.now() / 1000) + 3 * 3600;
+	// Desligado por padrão: gastar muito não alerta.
+	uso(80, janela);
+	await page.waitForTimeout(1500);
+	await expect(page.locator('#alert-dialog')).toBeHidden();
+	await page.getByRole('button', {name: 'Configurações', exact: true}).click();
+	await page.getByRole('switch', {name: 'Alerta da janela de 5h, Claude Code'}).click();
+	await expect(page.locator('#alert-dialog')).toBeVisible({timeout: 8000});
+	await expect(page.locator('#alert-title')).toContainText('Você já gastou 80% da janela de 5h em 2h00');
+	if (process.env.HIVE_SHOT_ALERTA) await page.screenshot({path: process.env.HIVE_SHOT_ALERTA});
+	await expect.poll(parados).toBeGreaterThan(0);
+	await page.getByRole('button', {name: 'Continuar'}).click();
+	await expect(page.locator('#alert-dialog')).toBeHidden();
+	await expect.poll(parados).toBe(0);
+	// Depois de continuar, não pergunta de novo na mesma janela; renovada, pergunta.
+	uso(90, janela);
+	await page.waitForTimeout(1500);
+	await expect(page.locator('#alert-dialog')).toBeHidden();
+	uso(70, janela + 600);
+	await page.waitForTimeout(1500);
+	await expect(page.locator('#alert-dialog')).toBeVisible();
+	await page.getByRole('button', {name: 'Parar'}).click();
+	await expect(page.locator('#alert-dialog')).toBeHidden();
+	await expect.poll(parados).toBe(0);
+	await api('action', {acao: 'alertas', agente: 'claude', valor: {}});
+});
