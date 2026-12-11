@@ -92,11 +92,12 @@ let flowFechado = false;
 // Agentes de um orquestrador, em colunas pela profundidade de quem delegou a quem.
 function renderFlow() {
   const nodes = state.conversas.filter(c => c.papel || c.de || state.conversas.some(o => o.de === c.id));
+  if (!nodes.length) flowFechado = false;
   $('flow').hidden = !nodes.length || flowFechado; if (!nodes.length) return;
   const depth = new Map();
   const level = c => { if (depth.has(c.id)) return depth.get(c.id); depth.set(c.id, 0); const parent = c.de && nodes.find(o => o.id === c.de); const d = parent ? level(parent) + 1 : 0; depth.set(c.id, d); return d; };
   const columns = []; for (const c of nodes) (columns[level(c)] ||= []).push(c);
-  const track = $('flow-track'); const rolagem = track.scrollLeft; const foco = document.activeElement?.closest?.('.flow-node')?.dataset.id; track.replaceChildren();
+  const track = $('flow-track'); const rolagem = track.scrollLeft, rolagemY = track.scrollTop; const foco = document.activeElement?.closest?.('.flow-node')?.dataset.id; track.replaceChildren();
   columns.filter(Boolean).forEach((group, i) => {
     if (i) { const link = el('div', `flow-link${group.some(c => c.status === 'trabalhando') ? ' busy' : ''}`); link.setAttribute('aria-hidden', 'true'); link.append(glyph('arrow')); track.append(link); }
     const column = el('div', 'flow-col');
@@ -110,7 +111,7 @@ function renderFlow() {
     }
     track.append(column);
   });
-  track.scrollLeft = rolagem; if (foco) track.querySelector(`[data-id="${CSS.escape(foco)}"]`)?.focus();
+  track.scrollLeft = rolagem; track.scrollTop = rolagemY; if (foco) track.querySelector(`[data-id="${CSS.escape(foco)}"]`)?.focus();
 }
 let alertKey = '';
 function switchButton(label, checked, onToggle) {
@@ -385,7 +386,7 @@ $('alert-continue').onclick = () => decide('continuar'); $('alert-stop').onclick
 $('alert-dialog').addEventListener('cancel', event => event.preventDefault());
 // A engrenagem também reabre o painel de orquestração fechado no X.
 $('settings').onclick = () => { $('settings-error').textContent = ''; if (flowFechado) { flowFechado = false; renderFlow(); } $('settings-dialog').showModal(); };
-$('flow-close').onclick = () => { flowFechado = true; $('flow').hidden = true; };
+$('flow-close').onclick = () => { flowFechado = true; $('flow').hidden = true; $('settings').focus(); };
 // Altura do painel: arrastar a borda de baixo (ou setas com a borda focada); menor que os cards, a trilha rola.
 const setFlowHeight = h => { $('flow-track').style.height = `${Math.round(Math.min(window.innerHeight * 0.7, Math.max(32, h)))}px`; };
 $('flow-resize').addEventListener('pointerdown', event => {
