@@ -88,7 +88,7 @@ function renderList() {
   $('conversation-count').textContent = state.conversas.length;
   $('pending-count').textContent = state.conversas.filter(c => c.status === 'esperando' || (c.novo && c.id !== state.ativa)).length;
 }
-let flowFechado = false;
+const flowFechados = new Set(); let flowRaiz = null; // raízes de orquestração cujo painel foi fechado no X
 // Agentes de um orquestrador, em colunas pela profundidade de quem delegou a quem.
 function renderFlow() {
   // Só a orquestração da conversa em tela: a raiz de quem está ativa e tudo que desce dela.
@@ -99,8 +99,8 @@ function renderFlow() {
   const raizAtiva = ativa && raiz(ativa);
   const pertence = c => raiz(c) === raizAtiva;
   const nodes = raizAtiva && (raizAtiva.papel || raizAtiva.de || state.conversas.some(o => o.de === raizAtiva.id)) ? state.conversas.filter(pertence) : [];
-  if (!nodes.length) flowFechado = false;
-  $('flow').hidden = !nodes.length || flowFechado; if (!nodes.length) return;
+  flowRaiz = nodes.length ? raizAtiva.id : null;
+  $('flow').hidden = !nodes.length || flowFechados.has(flowRaiz); if (!nodes.length) return;
   const depth = new Map();
   const level = c => { if (depth.has(c.id)) return depth.get(c.id); depth.set(c.id, 0); const parent = c.de && nodes.find(o => o.id === c.de); const d = parent ? level(parent) + 1 : 0; depth.set(c.id, d); return d; };
   const columns = []; for (const c of nodes) (columns[level(c)] ||= []).push(c);
@@ -392,8 +392,8 @@ $('alert-continue').onclick = () => decide('continuar'); $('alert-stop').onclick
 // Esc não decide: continuar ou parar é sempre uma escolha explícita.
 $('alert-dialog').addEventListener('cancel', event => event.preventDefault());
 // A engrenagem também reabre o painel de orquestração fechado no X.
-$('settings').onclick = () => { $('settings-error').textContent = ''; if (flowFechado) { flowFechado = false; renderFlow(); } $('settings-dialog').showModal(); };
-$('flow-close').onclick = () => { flowFechado = true; $('flow').hidden = true; $('settings').focus(); };
+$('settings').onclick = () => { $('settings-error').textContent = ''; if (flowFechados.delete(flowRaiz)) renderFlow(); $('settings-dialog').showModal(); };
+$('flow-close').onclick = () => { if (flowRaiz) flowFechados.add(flowRaiz); $('flow').hidden = true; $('settings').focus(); };
 // Altura do painel: arrastar a borda de baixo (ou setas com a borda focada); menor que os cards, a trilha rola.
 const setFlowHeight = h => { $('flow-track').style.height = `${Math.round(Math.min(window.innerHeight * 0.7, Math.max(32, h)))}px`; };
 let arrastando = null;
