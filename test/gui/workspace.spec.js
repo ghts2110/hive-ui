@@ -361,11 +361,11 @@ test('engrenagem liga a orquestração no repositório e o fluxo mostra os agent
 	const card = Math.max(...await page.locator('.flow-node').evaluateAll(els => els.map(e => e.getBoundingClientRect().height)));
 	await page.mouse.move(borda.x + borda.width / 2, borda.y + borda.height / 2); await page.mouse.down();
 	await page.mouse.move(borda.x + borda.width / 2, borda.y + borda.height / 2 - 200, {steps: 5}); await page.mouse.up();
-	expect(Math.abs((await trilha.boundingBox()).height - card)).toBeLessThan(2);
+	expect(Math.abs((await trilha.boundingBox()).height - card)).toBeLessThan(5);
 	const b2 = await page.locator('#flow-resize').boundingBox();
 	await page.mouse.move(b2.x + b2.width / 2, b2.y + b2.height / 2); await page.mouse.down();
 	await page.mouse.move(b2.x + b2.width / 2, b2.y + b2.height / 2 + 300, {steps: 5}); await page.mouse.up();
-	expect((await trilha.boundingBox()).height).toBeLessThan(card + 6);
+	expect((await trilha.boundingBox()).height).toBeLessThan(card + 8);
 	// Card e seta centralizados no mesmo eixo horizontal.
 	const centros = await page.locator('.flow-node, .flow-link').evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; }));
 	expect(Math.max(...centros) - Math.min(...centros)).toBeLessThan(2);

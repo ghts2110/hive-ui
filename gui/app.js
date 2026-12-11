@@ -397,8 +397,8 @@ $('flow-close').onclick = () => { if (flowRaiz) flowFechados.add(flowRaiz); $('f
 // Altura do painel: arrastar a borda de baixo (ou setas com a borda focada); menor que os cards, a trilha rola.
 // Mínimo: o card mais alto inteiro (nunca corta no meio). Máximo: a coluna mais alta, sem espaço sobrando.
 function limitesFlow() {
-  const track = $('flow-track'), cards = [...track.querySelectorAll('.flow-node')]; if (!cards.length) return null;
-  const min = Math.ceil(Math.max(...cards.map(c => c.getBoundingClientRect().height))); track.style.setProperty('--flow-min', `${min}px`);
+  const track = $('flow-track'), cards = [...track.querySelectorAll('.flow-node')]; if (!cards.length || !track.offsetHeight && !track.getClientRects().length) return null; // oculto: cards medem 0
+  const min = Math.ceil(Math.max(...cards.map(c => c.getBoundingClientRect().height))) + 2 + (track.offsetHeight - track.clientHeight); // + padding e barra de rolagem horizontal track.style.setProperty('--flow-min', `${min}px`);
   const max = Math.max(min, Math.min(window.innerHeight * 0.7, Math.ceil(Math.max(...[...track.querySelectorAll('.flow-col')].map(c => c.getBoundingClientRect().height))) + 2));
   if (track.style.height) track.style.height = `${Math.round(Math.min(max, Math.max(min, parseFloat(track.style.height))))}px`;
   return {min, max};
