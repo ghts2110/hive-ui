@@ -63,6 +63,15 @@ const roleNames = {planeja: 'Planeja', executa: 'Executa', revisa: 'Revisa'};
 const statusNames = {trabalhando: 'Trabalhando', esperando: 'Aguardando você', pronto: 'Pronto'};
 function duration(since) { if (!since) return ''; const sec = Math.max(0, Date.now() / 1000 - since); return sec < 3600 ? `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}` : sec < 86400 ? `${Math.floor(sec / 3600)}h` : `${Math.floor(sec / 86400)}d`; }
 
+// Em árvore: cada agente logo abaixo de quem o delegou (`de`), não onde caiu na ordem de abertura.
+// Devolve [conversa, nível]; quem tem o pai fora da lista (busca) vira raiz.
+function emArvore(items) {
+  const visiveis = new Set(items.map(c => c.id)); const ordem = []; const postos = new Set();
+  const colocar = (c, nivel) => { if (postos.has(c.id)) return; postos.add(c.id); ordem.push([c, nivel]); for (const o of items) if (o.de === c.id) colocar(o, nivel + 1); };
+  for (const c of items) if (!visiveis.has(c.de)) colocar(c, 0);
+  for (const c of items) colocar(c, 0); // sobras de um ciclo em `de`
+  return ordem;
+}
 function renderList() {
   if (!state) return;
   const query = $('search').value.toLocaleLowerCase('pt-BR');
@@ -70,9 +79,9 @@ function renderList() {
   const items = state.conversas.filter(c => `${c.titulo} ${agentInfo(c.agente)?.nome} ${c.pasta}`.toLocaleLowerCase('pt-BR').includes(query));
   list.append(el('div', 'list-label', query ? 'RESULTADOS' : 'NESTA SESSÃO'));
   if (!items.length) list.append(el('p', 'empty-list', query ? 'Nenhuma conversa encontrada.' : 'Seu próximo projeto começa com uma conversa. Use o + acima para começar.'));
-  for (const c of items) {
+  for (const [c, nivel] of emArvore(items)) {
     const button = el('button', `conversation-card${c.id === state.ativa ? ' active' : ''}`);
-    if (c.de) button.classList.add('child');
+    if (nivel) { button.classList.add('child'); button.style.setProperty('--nivel', nivel); }
     button.dataset.id = c.id; button.setAttribute('aria-current', c.id === state.ativa ? 'true' : 'false');
     button.title = `${c.titulo} · ${agentInfo(c.agente)?.nome} · ${c.pasta}`;
     const info = el('div'); info.append(el('div', 'conversation-title', c.titulo));
@@ -428,7 +437,7 @@ $('voice-button').onclick = () => action('voz'); $('mic-button').onclick = () =>
 $('dismiss-notice').onclick = () => action('aviso');
 function askClose() { if (!current()) return; closingId = current().id; $('close-dialog').showModal(); $('confirm-close').focus(); }
 function stepConversation(step) {
-  const list = state?.conversas; if (!list || list.length < 2) return;
+  const list = state && emArvore(state.conversas).map(([c]) => c); if (!list || list.length < 2) return;
   const i = list.findIndex(c => c.id === state.ativa);
   action('selecionar', {id: list[i < 0 ? (step > 0 ? 0 : list.length - 1) : (i + step + list.length) % list.length].id});
 }

@@ -333,14 +333,29 @@ test('engrenagem liga a orquestração no repositório e o fluxo mostra os agent
 	await page.keyboard.press('Escape');
 	// Agentes que um orquestrador abre por fora entram na lista, com papel e quem delegou a quem.
 	const cmd = ['sh', '-c', 'sleep 600'];
-	const abrir = (nome, ia, papel, de = '') => {
+	const abrir = (nome, ia, papel, de = '', titulo = `Agente ${papel}`) => {
 		const pane = tmux('new-session', '-d', '-s', nome, '-c', pasta, '-P', '-F', '#{pane_id}', '--', ...cmd);
-		for (const [opcao, valor] of Object.entries({'@conversa': '90', '@ia': ia, '@papel': papel, '@de': de, '@status': 'trabalhando', '@desde': String(Math.floor(Date.now() / 1000)), '@titulo': `Agente ${papel}`, '@modelo': ia === 'codex' ? 'gpt-6-astra' : 'Opus 5.5'})) if (valor) tmux('set', '-p', '-t', pane, opcao, valor);
+		for (const [opcao, valor] of Object.entries({'@conversa': '90', '@ia': ia, '@papel': papel, '@de': de, '@status': 'trabalhando', '@desde': String(Math.floor(Date.now() / 1000)), '@titulo': titulo, '@modelo': ia === 'codex' ? 'gpt-6-astra' : 'Opus 5.5'})) if (valor) tmux('set', '-p', '-t', pane, opcao, valor);
 		return pane;
 	};
 	const planejador = abrir('orq-planeja', 'claude', 'planeja');
 	const executor = abrir('orq-executa', 'claude', 'executa', planejador);
+	// Outra conversa aberta antes do revisor: o card dele fica sob o executor, não sob ela.
+	await expect(page.locator('.conversation-card', {hasText: 'Agente executa'})).toHaveCount(1);
+	abrir('orq-outra', 'claude', '', '', 'Outra conversa');
+	await expect(page.locator('.conversation-card', {hasText: 'Outra conversa'})).toHaveCount(1);
 	abrir('orq-revisa', 'codex', 'revisa', executor);
+	const cards = () => page.locator('.conversation-card').evaluateAll(els => els.map(e => `${e.querySelector('.conversation-title').textContent}${e.classList.contains('child') ? ` (nível ${e.style.getPropertyValue('--nivel')})` : ''}`).filter(t => /^(Agente|Outra)/.test(t)).join(' | '));
+	await expect.poll(cards).toContain('Agente planeja | Agente executa (nível 1) | Agente revisa (nível 2)');
+	expect(await cards()).toContain('Outra conversa');
+	expect(await cards()).not.toContain('Outra conversa (nível');
+	if (process.env.HIVE_SHOT_LISTA) await page.locator('.sidebar').screenshot({path: process.env.HIVE_SHOT_LISTA});
+	// Alt+↓ segue a ordem da tela: do executor vai para o revisor, não para a outra conversa.
+	await page.locator('.conversation-card', {hasText: 'Agente executa'}).click();
+	await expect(page.locator('.conversation-card.active')).toContainText('Agente executa');
+	await page.keyboard.press('Alt+ArrowDown');
+	await expect(page.locator('.conversation-card.active')).toContainText('Agente revisa');
+	await page.locator('.conversation-card').filter({hasNotText: /Agente|Outra conversa/}).first().click();
 	// A conversa comum segue ativa: o painel pertence à orquestração e só aparece nela.
 	await expect(page.locator('.conversation-card', {hasText: 'Agente planeja'})).toHaveCount(1);
 	await expect(page.locator('#flow')).toBeHidden();
@@ -374,10 +389,10 @@ test('engrenagem liga a orquestração no repositório e o fluxo mostra os agent
 	await expect(page.locator('#flow')).toBeHidden();
 	await page.locator('#settings').click(); await expect(page.locator('#flow')).toBeVisible(); await page.keyboard.press('Escape');
 	// Voltar para uma conversa comum: o painel da orquestração some, mesmo com ela aberta antes.
-	await page.locator('.conversation-card').filter({hasNotText: 'Agente'}).first().click();
+	await page.locator('.conversation-card').filter({hasNotText: /Agente|Outra conversa/}).first().click();
 	await expect(page.locator('#flow')).toBeHidden();
 	await page.screenshot({path: process.env.HIVE_SHOT2 || 'test-results/conversa-comum.png'});
-	for (const nome of ['orq-planeja', 'orq-executa', 'orq-revisa']) tmux('kill-session', '-t', `=${nome}`);
+	for (const nome of ['orq-planeja', 'orq-executa', 'orq-outra', 'orq-revisa']) tmux('kill-session', '-t', `=${nome}`);
 	await expect(page.locator('#flow')).toBeHidden();
 	await expect(page.locator('.conversation-card')).toHaveCount(antes);
 	execFileSync('git', ['-C', pasta, 'config', '--unset', 'orchestra.codexReview']);

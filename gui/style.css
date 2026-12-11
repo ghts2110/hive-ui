@@ -9,7 +9,7 @@
 .settings-button{margin-left:0!important}
 .role-chip{font-size:8px;letter-spacing:.4px;text-transform:uppercase;padding:1px 5px;border-radius:4px;border:1px solid #34454f;color:#8fa6b4;flex-shrink:0}
 .role-chip.planeja{color:#e6b98f;border-color:#6a4d37;background:#2b2018}.role-chip.executa{color:#8caef0;border-color:#364c75;background:#18233a}.role-chip.revisa{color:#7bd7d2;border-color:#2d6260;background:#12302f}
-.conversation-card.child{margin-left:12px;border-left:2px solid #2c4350}
+.conversation-card.child{margin-left:calc(12px * var(--nivel,1));width:calc(100% - 12px * var(--nivel,1));border-left:2px solid #2c4350}
 .flow{margin:0 24px 14px;padding:12px 14px 14px;border:1px solid #2a3c48;border-radius:11px;background:linear-gradient(120deg,#131d25,#0f171e);flex-shrink:0}
 .flow-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
 .flow-close{width:24px;height:24px}
