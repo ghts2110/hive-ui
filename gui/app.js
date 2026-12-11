@@ -79,8 +79,7 @@ function renderList() {
     const meta = el('div', 'conversation-meta');
     const dot = el('span', `small-status ${c.status}`); dot.title = statusNames[c.status] || 'Conversa aberta';
     meta.append(dot); if (c.papel) meta.append(el('span', `role-chip ${c.papel}`, roleNames[c.papel])); meta.append(el('span', 'folder-name', folderName(c.pasta)));
-    if (c.linhas?.some(Number)) { const changes = el('span', 'changes', `+${c.linhas[0]} `); changes.append(el('span', 'removed', `−${c.linhas[1]}`)); meta.append(changes); }
-    else meta.append(el('time', '', duration(c.desde)));
+    meta.append(el('time', '', duration(c.desde)));
     info.append(meta); button.append(glyph(c.agente, `conversation-avatar ${c.agente}`), info);
     if (c.novo && c.id !== state.ativa) button.append(el('span', 'unread'));
     button.addEventListener('click', () => action('selecionar', {id: c.id})); list.append(button);

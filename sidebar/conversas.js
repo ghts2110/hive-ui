@@ -13,15 +13,14 @@ export const naTela = sidebar => tmux('list-panes', '-t', sidebar, '-F', '#{pane
 // Conversas são os panes marcados com @conversa (ver bin/conversa). A que
 // divide a janela com o sidebar é a que está na tela; as outras ficam
 // guardadas, cada uma na sua janela. Status, desde quando, se mudou fora da
-// tela, o título e o transcript vêm dos hooks do claude (ver sidebar/status.js);
-// as linhas que ela mudou, da statusline (ver sidebar/uso.js).
+// tela, o título e o transcript vêm dos hooks do claude (ver sidebar/status.js).
 export function ler(sidebar) {
 	const janela = tmux('display', '-p', '-t', sidebar, '#{window_id}');
-	const conversas = tmux('list-panes', '-s', '-t', sidebar, '-F', '#{pane_id}\t#{@conversa}\t#{window_id}\t#{@status}\t#{@desde}\t#{@novo}\t#{@titulo}\t#{pane_title}\t#{@topico_velho}\t#{pane_current_path}\t#{@transcript}\t#{@linhas}\t#{@ia}')
+	const conversas = tmux('list-panes', '-s', '-t', sidebar, '-F', '#{pane_id}\t#{@conversa}\t#{window_id}\t#{@status}\t#{@desde}\t#{@novo}\t#{@titulo}\t#{pane_title}\t#{@topico_velho}\t#{pane_current_path}\t#{@transcript}\t#{@ia}')
 		.split('\n')
 		.map(linha => linha.split('\t'))
 		.filter(([, n]) => n)
-		.map(([id, n, w, status, desde, novo, titulo, painel, velho, pasta, transcript, linhas, ia]) => ({
+		.map(([id, n, w, status, desde, novo, titulo, painel, velho, pasta, transcript, ia]) => ({
 			id,
 			n: Number(n),
 			naTela: w === janela,
@@ -32,7 +31,6 @@ export function ler(sidebar) {
 			titulo: (topico(painel, ia) !== topico(velho, ia) && topico(painel, ia)) || titulo || 'nova conversa',
 			pasta,
 			transcript,
-			mudancas: mudancas(linhas),
 			ia: ia || 'claude',
 		}))
 		.sort((a, b) => a.n - b.n);
@@ -41,12 +39,6 @@ export function ler(sidebar) {
 	// mensagens foram enviadas na conversa da tela (ver sidebar/status.js).
 	const [ativo, uso, ditar, enviadas] = tmux('display', '-p', '-t', sidebar, '#{pane_active}\t#{@uso}\t#{@ditar}\t#{@enviadas}').split('\t');
 	return {conversas, focado: ativo === '1', uso, ditar: Number(ditar) || 0, enviadas};
-}
-
-// "12 3" vira {mais: 12, menos: 3}; sem dado ou sem nada mudado, nada.
-function mudancas(linhas) {
-	const [mais, menos] = (linhas ?? '').split(' ').map(Number);
-	if (mais || menos) return {mais: mais || 0, menos: menos || 0};
 }
 
 // O Claude Code põe no título do terminal o assunto da conversa, resumido

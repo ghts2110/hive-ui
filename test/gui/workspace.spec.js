@@ -252,7 +252,7 @@ test('hooks atualizam status, modelo e uso; sair do agente encerra somente sua c
 	await page.mouse.move(600, 300);
 	await claudeUso.blur();
 	await expect(claudeTip).toBeHidden();
-	await expect(page.locator('.conversation-card').first()).toContainText('+9');
+	await expect(page.locator('.conversation-card').first()).not.toContainText('+9');
 	execFileSync(process.execPath, [join(root, 'sidebar/status.js'), 'pronto'], {env, input: '{}'});
 	await expect(page.locator('#agent-status')).toHaveText('Pronto');
 	await page.locator('.xterm-helper-textarea').focus();

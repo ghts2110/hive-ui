@@ -99,7 +99,7 @@ Com o nvm, o `hive` fica preso à versão do Node em que o `npm link` rodou: dep
 
 ### Status, título e pendências
 
-Cada cartão mostra o título, a pasta e um ponto de status: **Trabalhando**, **Aguardando você** (pergunta, permissão ou aprovação) ou **Pronto** (passe o mouse sobre o ponto). Ao lado da pasta vai há quanto tempo a conversa está nesse status; se o Claude Code já editou arquivos nela, no lugar do tempo aparecem as linhas adicionadas e removidas (`+12 −3`), somadas por conversa (o Codex não informa isso). Uma bolinha marca a conversa que mudou fora da tela e ainda não foi aberta. O título é o assunto que o agente dá à conversa; até ele dar um, vale a primeira mensagem. O botão **Precisa da sua atenção**, no pé da barra lateral, conta as conversas que esperam por você ou terminaram sem ser vistas e leva à próxima delas.
+Cada cartão mostra o título, a pasta e um ponto de status: **Trabalhando**, **Aguardando você** (pergunta, permissão ou aprovação) ou **Pronto** (passe o mouse sobre o ponto). Ao lado da pasta vai há quanto tempo a conversa está nesse status. Uma bolinha marca a conversa que mudou fora da tela e ainda não foi aberta. O título é o assunto que o agente dá à conversa; até ele dar um, vale a primeira mensagem. O botão **Precisa da sua atenção**, no pé da barra lateral, conta as conversas que esperam por você ou terminaram sem ser vistas e leva à próxima delas.
 
 O status vem dos hooks de cada agente, passados só para a conversa aberta pelo Hive: nenhum arquivo do `~/.claude` ou `~/.codex` é alterado. Passar outro `--settings` ou desligar hooks nas suas configurações do Claude Code desativa título e status.
 
@@ -200,7 +200,7 @@ Enquanto a voz natural baixa, ou se o download falhar, a leitura usa a voz pt-br
 
 `hive --terminal` abre a interface dentro do terminal: um tmux com a barra lateral à esquerda (Node + [Ink](https://github.com/vadimdemedes/ink)) e o agente ao lado. Os argumentos vão para o Claude Code (`hive --terminal --continue`, `hive --terminal "corrige o teste"`). Fechar o terminal encerra tudo: conversas, barra lateral e o tmux por trás.
 
-O modo terminal tem o conjunto de funções que vieram primeiro: status por conversa (`✓` pronta, `?` esperando, spinner trabalhando), título, pasta e linhas adicionadas/removidas por conversa (`+12 -3`), conversas do Codex (`c` no sidebar), troca de modelo, uso do plano em anel, leitura em voz alta, ditado, aviso sonoro e no Dock (o sino do terminal), sidebar ajustável e Mac acordado.
+O modo terminal tem o conjunto de funções que vieram primeiro: status por conversa (`✓` pronta, `?` esperando, spinner trabalhando), título e pasta por conversa, conversas do Codex (`c` no sidebar), troca de modelo, uso do plano em anel, leitura em voz alta, ditado, aviso sonoro e no Dock (o sino do terminal), sidebar ajustável e Mac acordado.
 
 Atalhos que valem de qualquer lugar:
 
