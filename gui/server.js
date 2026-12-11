@@ -372,10 +372,10 @@ ws.on('connection', (cliente, id) => {
 		// O terminal mostra o pane da conversa clicada, não o que já estava ativo: numa sessão
 		// compartilhada, ou quando um orquestrador abre outra janela (ex.: review do Codex) na sessão.
 		const alvo = conversas.get(id);
-		tmux('select-window', '-t', alvo.pane); tmux('select-pane', '-t', alvo.pane);
+		try { tmux('select-window', '-t', alvo.pane); tmux('select-pane', '-t', alvo.pane); } catch {}
 		const ambiente = {...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor'};
 		delete ambiente.TMUX;
-		terminal = pty.spawn('tmux', ['-L', socket, 'attach-session', '-t', `=${conversas.get(id).sessao || id}`], {name: 'xterm-256color', cols: 110, rows: 32, env: ambiente, cwd: pastaInicial});
+		terminal = pty.spawn('tmux', ['-L', socket, 'attach-session', '-t', `=${alvo.sessao || id}`], {name: 'xterm-256color', cols: 110, rows: 32, env: ambiente, cwd: pastaInicial});
 	} catch { cliente.close(1011, 'Não foi possível abrir o terminal.'); return; }
 	const saida = terminal.onData(dados => {
 		if (cliente.readyState !== 1) return;
