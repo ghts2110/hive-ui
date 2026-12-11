@@ -105,6 +105,7 @@ function renderFlow() {
       const node = el('button', `flow-node ${c.agente}${c.id === state.ativa ? ' active' : ''}`); node.type = 'button'; node.dataset.id = c.id;
       node.title = `${c.titulo} · ${agentInfo(c.agente)?.nome} · ${c.pasta}`;
       const text = el('span', 'flow-text'); text.append(el('strong', '', roleNames[c.papel] || agentInfo(c.agente)?.nome), el('small', '', c.modelo || agentInfo(c.agente)?.nome || ''));
+      const parent = c.de && state.conversas.find(o => o.id === c.de); if (parent) text.append(el('small', 'flow-from', `delegado por ${roleNames[parent.papel] || agentInfo(parent.agente)?.nome}`));
       const status = el('span', 'flow-status'); status.append(el('span', `small-status ${c.status}`), el('span', '', statusNames[c.status] || 'Aberta'), el('time', '', duration(c.desde)));
       node.append(glyph(c.agente, `flow-avatar ${c.agente}`), text, status); node.addEventListener('click', () => action('selecionar', {id: c.id})); column.append(node);
     }

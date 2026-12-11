@@ -276,7 +276,7 @@ const servidor = createServer(async (req, res) => {
 			else if (dados.acao === 'ditado') { if (!ativa) throw new Error('Abra uma conversa antes de ditar.'); ditado.alternar(); }
 			else if (dados.acao === 'calar') leitor?.calar();
 			else if (dados.acao === 'aviso') { aviso = ''; }
-			else if (dados.acao === 'orquestracao') { if (dados.repo !== config.repo) throw new Error('O repositório mudou. Confira e tente de novo.'); orquestracao.definir(pastaConfig(), dados.ligada); lerConfig(true); }
+			else if (dados.acao === 'orquestracao') { const atual = orquestracao.ler(pastaConfig()).repo; if (!atual || dados.repo !== atual) throw new Error('O repositório mudou. Confira e tente de novo.'); orquestracao.definir(atual, dados.ligada); lerConfig(true); }
 			else throw new Error('Ação desconhecida.');
 			return json(res, 200, {ok: true});
 		}
@@ -296,6 +296,9 @@ servidor.on('upgrade', (req, conexao, head) => {
 ws.on('connection', (cliente, id) => {
 	let terminal;
 	try {
+		// Numa sessão compartilhada, o terminal mostra o pane da conversa clicada, não o que já estava ativo.
+		const externa = conversas.get(id);
+		if (externa?.externa) { tmux('select-window', '-t', externa.pane); tmux('select-pane', '-t', externa.pane); }
 		const ambiente = {...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor'};
 		delete ambiente.TMUX;
 		terminal = pty.spawn('tmux', ['-L', socket, 'attach-session', '-t', `=${conversas.get(id).sessao || id}`], {name: 'xterm-256color', cols: 110, rows: 32, env: ambiente, cwd: pastaInicial});

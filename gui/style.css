@@ -32,3 +32,4 @@
 .switch span{display:block;width:18px;height:18px;border-radius:50%;background:#8ea2b0;transition:transform .16s,background .16s}
 .switch[aria-checked=true]{background:#14444b;border-color:#2c7d86}.switch[aria-checked=true] span{transform:translateX(18px);background:var(--cyan)}
 @media(max-width:700px){.flow{margin:0 10px 10px}}
+.flow-from{color:#5f8a92!important;font-size:9px!important}
