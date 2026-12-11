@@ -122,6 +122,10 @@ Agentes abertos por um orquestrador aparecem na lista como conversas, com o pape
 - `@papel`: `planeja`, `executa` ou `revisa`;
 - `@de`: o id do pane (`%3`) do agente que delegou a este.
 
+### Alertas de gasto
+
+Nas configurações (engrenagem), cada agente tem dois alertas, ambos desligados por padrão: **janela de 5h** (mais de 50% gastos em menos de 2h30) e **semanal** (a cada 20% gastos). Os valores são ajustáveis e ficam em `~/.cache/hive-ui/alertas.json`. Ao disparar, o que o agente está executando é pausado e o hive pergunta se você quer continuar ou parar. Depois de continuar, a janela de 5h só pergunta de novo quando renovar; a semanal, ao gastar mais um passo. Abrir uma conversa com o limite já ultrapassado também mostra o alerta antes. Sem dado de uso (antes da primeira resposta), nada alerta.
+
 ### Uso dos planos
 
 No pé da barra lateral, uma barra por agente mostra o consumo da janela de 5 horas. Passando o mouse, focando com `Tab` ou clicando, abre o quadro de detalhes (`Esc` fecha): a janela de 5h e a semanal, quando o agente informa, com a % usada, a data e hora da renovação no seu fuso e o tempo que falta. É a renovação do limite de uso, não a cobrança da assinatura. Sem dado (por exemplo, login por API no Claude Code), a barra avisa que está indisponível em vez de mostrar um valor. No Claude Code, o dado só chega depois que alguma conversa do Hive recebe uma resposta; uma statusline sua continua aparecendo.

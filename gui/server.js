@@ -18,6 +18,7 @@ import {interrompeLeitura} from './entrada.js';
 import {Ditado, comoResolver} from '../sidebar/ditado.js';
 import * as plano from '../sidebar/plano.js';
 import * as orquestracao from '../sidebar/orquestracao.js';
+import * as alertas from '../sidebar/alertas.js';
 
 const executar = promisify(execFile);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -71,6 +72,11 @@ let aviso = '';
 let microfone = {fase: 'desligado'};
 let falando = false;
 let config = {ligada: false};
+// Alertas de gasto (ver sidebar/alertas.js): `alerta` é o que espera a decisão
+// do usuário, com os processos que ele pausou; `resolvidos` o que já foi decidido.
+let alertaConfig = alertas.ler();
+let resolvidos = {claude: {}, codex: {}};
+let alerta = null;
 let configEm = 0;
 const leituraPlano = new AbortController();
 
@@ -123,7 +129,7 @@ function selecionar(id) {
 
 }
 
-async function criar({agente, modelo = '', pasta}) {
+async function criar_({agente, modelo = '', pasta}) {
 	if (!['claude', 'codex'].includes(agente)) throw new Error('Escolha um agente válido.');
 	if (!agentes[agente].caminho) throw new Error(`${agentes[agente].nome} não encontrado no PATH. Instale e faça login pelo terminal.`);
 	if (typeof modelo !== 'string' || (modelo && !/^[a-zA-Z0-9][a-zA-Z0-9._:/\[\]-]{0,199}$/.test(modelo))) throw new Error('ID de modelo inválido.');
@@ -152,8 +158,44 @@ function lerConfig(forcar) {
 	configEm = Date.now();
 }
 
+function descendentes(raiz) {
+	const filhos = new Map();
+	for (const linha of execFileSync('ps', ['-A', '-o', 'pid=,ppid='], {encoding: 'utf8', timeout: 4000}).split('\n')) {
+		const [pid, pai] = linha.trim().split(/\s+/).map(Number);
+		if (pid) filhos.set(pai, [...(filhos.get(pai) || []), pid]);
+	}
+	const achados = []; const fila = [raiz];
+	while (fila.length) for (const filho of filhos.get(fila.shift()) || []) { achados.push(filho); fila.push(filho); }
+	return achados;
+}
+const sinalizar = (pids, sinal) => { for (const pid of pids) { try { process.kill(pid, sinal); } catch {} } };
+// Pausa o que o agente está executando; a conversa continua vendo "trabalhando".
+function pausar(agente) {
+	const pausadas = [];
+	for (const c of conversas.values()) {
+		if (c.agente !== agente || c.status !== 'trabalhando') continue;
+		try { const pids = descendentes(Number(tmux('display', '-p', '-t', c.pane, '#{pane_pid}'))); sinalizar(pids, 'SIGSTOP'); pausadas.push({pane: c.pane, pids}); } catch {}
+	}
+	return pausadas;
+}
+function avaliarAlertas(criar) {
+	for (const id of criar ? [criar.agente] : Object.keys(agentes)) {
+		const achado = alertas.avaliar({uso: agentes[id].uso, config: alertaConfig[id], resolvidos: resolvidos[id]});
+		if (achado) { alerta = {...achado, agente: id, pausadas: pausar(id), criar}; return true; }
+	}
+	return false;
+}
+async function decidir(decisao) {
+	if (!alerta) return;
+	const {agente, pausadas, criar} = alerta;
+	resolvidos[agente] = alertas.resolver(resolvidos[agente], alerta); alerta = null;
+	for (const {pids} of pausadas) sinalizar(pids, 'SIGCONT');
+	if (decisao === 'parar') { for (const {pane} of pausadas) { try { tmux('send-keys', '-t', pane, 'Escape'); } catch {} } }
+	else if (criar) { try { await criar_(criar); } catch (erro) { aviso = erro.message; } }
+}
+
 function estado() {
-	return {ativa, pasta: pastaInicial, config, conversas: [...conversas.values()].map(({transcript, pane, deRaw, sessao, ...item}) => item),
+	return {ativa, pasta: pastaInicial, config, alertas: alertaConfig, alerta: alerta && {agente: alerta.agente, nome: agentes[alerta.agente].nome, tipo: alerta.tipo, pct: alerta.pct, minutos: alerta.minutos, degrau: alerta.degrau, criando: Boolean(alerta.criar)}, conversas: [...conversas.values()].map(({transcript, pane, deRaw, sessao, ...item}) => item),
 		agentes: Object.values(agentes).map(({caminho, ...item}) => ({...item, instalado: Boolean(caminho), ...modeloInicial(item.id)})),
 		voz: {ligada: Boolean(leitor), preparando: buscandoVoz, falando}, microfone, aviso};
 }
@@ -193,6 +235,7 @@ function atualizar() {
 		for (const c of conversas.values()) c.de = (c.deRaw && c.deRaw !== c.pane && porPane.get(c.deRaw)) || null;
 		lerConfig();
 		agentes.claude.uso = tmux('show', '-gqv', '@uso');
+		if (!alerta) avaliarAlertas();
 		if (ativa && !conversas.has(ativa)) {
 			ativa = null;
 			if (conversas.size) selecionar(conversas.keys().next().value);
@@ -249,7 +292,11 @@ const servidor = createServer(async (req, res) => {
 			if (url.pathname === '/api/image') return json(res, 201, {caminho: await salvarImagem(req)});
 			let corpo = ''; for await (const parte of req) { corpo += parte; if (corpo.length > 16000) return json(res, 413, {erro: 'Pedido muito grande.'}); }
 			const dados = JSON.parse(corpo || '{}');
-			if (url.pathname === '/api/conversations') return json(res, 201, {id: await criar(dados)});
+			if (url.pathname === '/api/conversations') {
+				// Com um limite de gasto já ultrapassado, o alerta vem antes da conversa começar.
+				if (Object.hasOwn(agentes, dados.agente) && (alerta ? (alerta.criar ||= dados) : avaliarAlertas(dados))) return json(res, 202, {alerta: true});
+				return json(res, 201, {id: await criar_(dados)});
+			}
 			if (url.pathname !== '/api/action') return json(res, 404, {erro: 'Ação desconhecida.'});
 			if (dados.acao === 'modelo') {
 				const c = conversas.get(dados.id);
@@ -276,6 +323,8 @@ const servidor = createServer(async (req, res) => {
 			else if (dados.acao === 'ditado') { if (!ativa) throw new Error('Abra uma conversa antes de ditar.'); ditado.alternar(); }
 			else if (dados.acao === 'calar') leitor?.calar();
 			else if (dados.acao === 'aviso') { aviso = ''; }
+			else if (dados.acao === 'alertas') alertaConfig = alertas.salvar(dados.agente, dados.valor);
+			else if (dados.acao === 'alerta') { if (!['continuar', 'parar'].includes(dados.decisao)) throw new Error('Decisão inválida.'); await decidir(dados.decisao); }
 			else if (dados.acao === 'orquestracao') { if (dados.repo !== config.repo) throw new Error('O repositório mudou. Confira e tente de novo.'); orquestracao.definir(pastaConfig(), dados.ligada); lerConfig(true); }
 			else throw new Error('Ação desconhecida.');
 			return json(res, 200, {ok: true});
@@ -326,7 +375,7 @@ const intervaloPlano = setInterval(usoCodex, 5 * 60 * 1000);
 process.on('SIGUSR2', atualizar);
 function encerrar() {
 	if (finalizando) return;
-	finalizando = true; clearInterval(intervalo); clearInterval(intervaloPlano);
+	finalizando = true; for (const {pids} of alerta?.pausadas || []) sinalizar(pids, 'SIGCONT'); clearInterval(intervalo); clearInterval(intervaloPlano);
 	leituraPlano.abort(); ditado.desligar(true); leitor?.calar();
 	for (const cliente of ws.clients) cliente.terminate();
 	try { tmux('kill-server'); } catch {}
