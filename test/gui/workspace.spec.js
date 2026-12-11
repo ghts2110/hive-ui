@@ -373,6 +373,10 @@ test('engrenagem liga a orquestração no repositório e o fluxo mostra os agent
 	await page.locator('#flow-close').click();
 	await expect(page.locator('#flow')).toBeHidden();
 	await page.locator('#settings').click(); await expect(page.locator('#flow')).toBeVisible(); await page.keyboard.press('Escape');
+	// Voltar para uma conversa comum: o painel da orquestração some, mesmo com ela aberta antes.
+	await page.locator('.conversation-card').filter({hasNotText: 'Agente'}).first().click();
+	await expect(page.locator('#flow')).toBeHidden();
+	await page.screenshot({path: process.env.HIVE_SHOT2 || 'test-results/conversa-comum.png'});
 	for (const nome of ['orq-planeja', 'orq-executa', 'orq-revisa']) tmux('kill-session', '-t', `=${nome}`);
 	await expect(page.locator('#flow')).toBeHidden();
 	await expect(page.locator('.conversation-card')).toHaveCount(antes);
