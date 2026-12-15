@@ -190,8 +190,8 @@ function pausar(agente) {
 function avaliarAlertas(criar) {
 	let novo = false;
 	for (const id of criar ? [criar.agente] : Object.keys(agentes)) {
-		if (fila.some(a => a.agente === id)) continue;
 		resolvidos[id] = alertas.acompanhar({uso: agentes[id].uso, resolvidos: resolvidos[id]});
+		if (fila.some(a => a.agente === id)) continue;
 		const achado = alertas.avaliar({uso: agentes[id].uso, config: alertaConfig[id], resolvidos: resolvidos[id]});
 		if (achado) { fila.push({...achado, id: ++proximoAlerta, agente: id, pausadas: pausar(id), criar}); novo = true; }
 	}

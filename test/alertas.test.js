@@ -56,7 +56,8 @@ test('semanal: mesmo dia e semana mantém o ponto de partida; queda de % não al
 	const semana = agora + 86400;
 	const u = ps => `0 ${agora + 3600} ${ps} ${semana}`;
 	const resolvidos = acompanhar({uso: u(10), agora});
-	assert.equal(acompanhar({uso: u(25), resolvidos, agora}), resolvidos);
+	assert.equal(acompanhar({uso: u(25), resolvidos, agora}).base.base, 10);
+	assert.equal(acompanhar({uso: u(10), resolvidos, agora}), resolvidos);
 	assert.equal(avaliar({uso: u(5), config: ligado, resolvidos, agora}), undefined);
 });
 
@@ -96,4 +97,17 @@ test('configuração é validada e guardada por agente', () => {
 	assert.equal(ler().codex.cinco.pct, 60);
 	assert.equal(ler().claude.cinco.ligado, false);
 	assert.throws(() => salvar('outro', {}), /inválido/);
+});
+
+test('semanal: queda depois de um alerta ou abaixo da última leitura recalcula e libera a fatia', () => {
+	const semana = agora + 86400;
+	const u = ps => `0 ${agora + 3600} ${ps} ${semana}`;
+	let resolvidos = acompanhar({uso: u(10), agora});
+	resolvidos = resolver(resolvidos, avaliar({uso: u(30), config: ligado, resolvidos, agora}));
+	// 10 -> 35 -> 15: cai abaixo da última leitura, ainda acima da base antiga.
+	resolvidos = acompanhar({uso: u(35), resolvidos, agora});
+	resolvidos = acompanhar({uso: u(15), resolvidos, agora});
+	assert.equal(resolvidos.base.base, 15);
+	assert.equal(resolvidos.semanal, undefined);
+	assert.equal(avaliar({uso: u(35), config: ligado, resolvidos, agora}).degrau, 20);
 });

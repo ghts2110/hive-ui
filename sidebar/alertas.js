@@ -40,15 +40,17 @@ export function salvar(agente, valor) {
 const diaDe = agora => { const d = new Date(agora * 1000); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 
 // O alerta semanal vale sobre o consumo do dia: guarda o % semanal com que o
-// dia começou ({dia, semana, base}). Regrava na virada do dia, na semana nova
-// (reset do limite) e se o % cair (reset no meio do dia); sem registro, o
+// dia começou ({dia, semana, base, ultima}). Regrava na virada do dia, na semana nova
+// (reset do limite) e se o % cair abaixo da última leitura (reset no meio do dia); sem registro, o
 // ponto de partida é o % de agora. Devolve `resolvidos` atualizado.
 export function acompanhar({uso, resolvidos = {}, agora = Date.now() / 1000}) {
 	const [, , ps, rs] = (uso || '').split(' ').map(Number);
 	if (!Number.isFinite(ps) || !(rs > agora)) return resolvidos;
 	const b = resolvidos.base; const dia = diaDe(agora);
-	if (b && b.dia === dia && b.semana === rs && ps >= b.base) return resolvidos;
-	return {...resolvidos, base: {dia, semana: rs, base: ps}};
+	if (b && b.dia === dia && b.semana === rs && ps >= b.ultima) return b.ultima === ps ? resolvidos : {...resolvidos, base: {...b, ultima: ps}};
+	// Ponto de partida novo: o que já foi decidido no ponto antigo deixa de valer.
+	const {semanal, ...resto} = resolvidos;
+	return {...resto, base: {dia, semana: rs, base: ps, ultima: ps}};
 }
 
 // `uso` é a linha da statusline: "% da janela de 5h, quando renova, % da
@@ -64,10 +66,10 @@ export function avaliar({uso, config, resolvidos = {}, agora = Date.now() / 1000
 	}
 	if (config.semanal.ligado && Number.isFinite(ps) && rs > agora) {
 		const dia = diaDe(agora);
-		const {base} = acompanhar({uso, resolvidos, agora}).base;
+		const atual = acompanhar({uso, resolvidos, agora}); const {base} = atual.base;
 		const gasto = ps - base;
 		const degrau = Math.floor(gasto / config.semanal.passo) * config.semanal.passo;
-		const r = resolvidos.semanal;
+		const r = atual.semanal;
 		const feito = r?.semana === rs && r.dia === dia ? r.ultimo : 0;
 		if (degrau >= config.semanal.passo && degrau > feito) return {tipo: 'semanal', pct: Math.round(ps), degrau, gasto: Math.round(gasto), semana: rs, dia};
 	}
