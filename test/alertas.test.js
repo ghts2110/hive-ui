@@ -5,10 +5,10 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
 process.env.XDG_CACHE_HOME = mkdtempSync(join(tmpdir(), 'hive-alertas-'));
-const {padrao, normalizar, ler, salvar, avaliar, resolver} = await import('../sidebar/alertas.js');
+const {padrao, normalizar, ler, salvar, avaliar, acompanhar, resolver} = await import('../sidebar/alertas.js');
 test.after(() => rmSync(process.env.XDG_CACHE_HOME, {recursive: true, force: true}));
 
-const agora = 1_000_000;
+const agora = new Date(2026, 0, 15, 12).getTime() / 1000; // meio-dia local: +/- 1h não cruza o dia
 const ligado = {cinco: {ligado: true, pct: 50, min: 150}, semanal: {ligado: true, passo: 20}};
 // 5h: renova daqui a 3h, ou seja, 2h gastas.
 const uso = (p5, rs = agora + 86400) => `${p5} ${agora + 3 * 3600} ${0} ${rs}`;
@@ -33,17 +33,57 @@ test('janela de 5h: depois de continuar não pergunta até a janela renovar', ()
 	assert.equal(avaliar({uso: `70 ${nova + 3 * 3600} 0 ${agora + 86400}`, config: ligado, resolvidos, agora: nova}).tipo, 'cinco');
 });
 
-test('semanal: a cada passo de 20%', () => {
+test('semanal: a cada fatia de 20% gasta no dia', () => {
 	const semana = agora + 86400;
 	const u = ps => `0 ${agora + 3600} ${ps} ${semana}`;
-	assert.equal(avaliar({uso: u(19), config: ligado, agora}), undefined);
-	const primeiro = avaliar({uso: u(23), config: ligado, agora});
-	assert.deepEqual([primeiro.tipo, primeiro.degrau], ['semanal', 20]);
-	const resolvidos = resolver({}, primeiro);
-	assert.equal(avaliar({uso: u(39), config: ligado, resolvidos, agora}), undefined);
-	assert.equal(avaliar({uso: u(41), config: ligado, resolvidos, agora}).degrau, 40);
-	// Semana nova recomeça do zero.
-	assert.equal(avaliar({uso: `0 ${agora + 3600} 25 ${semana + 604800}`, config: ligado, resolvidos, agora}).degrau, 20);
+	// Dia começou em 31%: só alerta ao chegar a 51%.
+	let resolvidos = acompanhar({uso: u(31), agora});
+	assert.equal(resolvidos.base.base, 31);
+	assert.equal(avaliar({uso: u(50), config: ligado, resolvidos, agora}), undefined);
+	const primeiro = avaliar({uso: u(51), config: ligado, resolvidos, agora});
+	assert.deepEqual([primeiro.tipo, primeiro.degrau, primeiro.gasto], ['semanal', 20, 20]);
+	resolvidos = resolver(resolvidos, primeiro);
+	assert.equal(avaliar({uso: u(70), config: ligado, resolvidos, agora}), undefined);
+	assert.equal(avaliar({uso: u(71), config: ligado, resolvidos, agora}).degrau, 40);
+});
+
+test('semanal: primeira leitura do dia já com consumo vira o ponto de partida', () => {
+	const u = `0 ${agora + 3600} 60 ${agora + 86400}`;
+	assert.equal(avaliar({uso: u, config: ligado, agora}), undefined);
+});
+
+test('semanal: mesmo dia e semana mantém o ponto de partida; queda de % não alerta', () => {
+	const semana = agora + 86400;
+	const u = ps => `0 ${agora + 3600} ${ps} ${semana}`;
+	const resolvidos = acompanhar({uso: u(10), agora});
+	assert.equal(acompanhar({uso: u(25), resolvidos, agora}), resolvidos);
+	assert.equal(avaliar({uso: u(5), config: ligado, resolvidos, agora}), undefined);
+});
+
+test('semanal: virada do dia regrava o ponto de partida', () => {
+	const semana = agora + 3 * 86400;
+	const u = ps => `0 ${agora + 3600} ${ps} ${semana}`;
+	let resolvidos = acompanhar({uso: u(10), agora});
+	const alerta = avaliar({uso: u(30), config: ligado, resolvidos, agora});
+	resolvidos = resolver(resolvidos, alerta);
+	const amanha = agora + 86400;
+	resolvidos = acompanhar({uso: u(35), resolvidos, agora: amanha});
+	assert.equal(resolvidos.base.base, 35);
+	assert.equal(avaliar({uso: u(54), config: ligado, resolvidos, agora: amanha}), undefined);
+	assert.equal(avaliar({uso: u(55), config: ligado, resolvidos, agora: amanha}).degrau, 20);
+});
+
+test('semanal: reset do limite no meio do dia recalcula o ponto de partida', () => {
+	const u = (ps, rs) => `0 ${agora + 3600} ${ps} ${rs}`;
+	let resolvidos = acompanhar({uso: u(80, agora + 3600), agora});
+	// Semana nova: % cai e a renovação muda.
+	resolvidos = acompanhar({uso: u(2, agora + 604800), resolvidos, agora: agora + 3600});
+	assert.equal(resolvidos.base.base, 2);
+	assert.equal(avaliar({uso: u(21, agora + 604800), config: ligado, resolvidos, agora: agora + 3600}), undefined);
+	assert.equal(avaliar({uso: u(22, agora + 604800), config: ligado, resolvidos, agora: agora + 3600}).degrau, 20);
+	// Só o % cai, sem mudar a renovação.
+	resolvidos = acompanhar({uso: u(1, agora + 604800), resolvidos, agora: agora + 3700});
+	assert.equal(resolvidos.base.base, 1);
 });
 
 test('sem dado de uso não alerta', () => {

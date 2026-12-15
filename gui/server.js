@@ -191,6 +191,7 @@ function avaliarAlertas(criar) {
 	let novo = false;
 	for (const id of criar ? [criar.agente] : Object.keys(agentes)) {
 		if (fila.some(a => a.agente === id)) continue;
+		resolvidos[id] = alertas.acompanhar({uso: agentes[id].uso, resolvidos: resolvidos[id]});
 		const achado = alertas.avaliar({uso: agentes[id].uso, config: alertaConfig[id], resolvidos: resolvidos[id]});
 		if (achado) { fila.push({...achado, id: ++proximoAlerta, agente: id, pausadas: pausar(id), criar}); novo = true; }
 	}
@@ -215,7 +216,7 @@ async function decidir(decisao, id) {
 }
 
 function estado() {
-	return {ativa, pasta: pastaInicial, config, alertas: alertaConfig, alerta: fila[0] && {id: fila[0].id, agente: fila[0].agente, nome: agentes[fila[0].agente].nome, tipo: fila[0].tipo, pct: fila[0].pct, minutos: fila[0].minutos, degrau: fila[0].degrau, criando: Boolean(fila[0].criar), pausado: fila[0].pausadas.some(p => p.pids.length)}, conversas: [...conversas.values()].map(({transcript, pane, deRaw, sessao, ...item}) => item),
+	return {ativa, pasta: pastaInicial, config, alertas: alertaConfig, alerta: fila[0] && {id: fila[0].id, agente: fila[0].agente, nome: agentes[fila[0].agente].nome, tipo: fila[0].tipo, pct: fila[0].pct, minutos: fila[0].minutos, degrau: fila[0].degrau, gasto: fila[0].gasto, criando: Boolean(fila[0].criar), pausado: fila[0].pausadas.some(p => p.pids.length)}, conversas: [...conversas.values()].map(({transcript, pane, deRaw, sessao, ...item}) => item),
 		agentes: Object.values(agentes).map(({caminho, ...item}) => ({...item, instalado: Boolean(caminho), ...modeloInicial(item.id)})),
 		voz: {ligada: Boolean(leitor), preparando: buscandoVoz, falando}, microfone, aviso};
 }

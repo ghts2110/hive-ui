@@ -36,11 +36,26 @@ export function salvar(agente, valor) {
 	return todos;
 }
 
+// Dia local (AAAA-M-D) do instante `agora`, em segundos.
+const diaDe = agora => { const d = new Date(agora * 1000); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+
+// O alerta semanal vale sobre o consumo do dia: guarda o % semanal com que o
+// dia começou ({dia, semana, base}). Regrava na virada do dia, na semana nova
+// (reset do limite) e se o % cair (reset no meio do dia); sem registro, o
+// ponto de partida é o % de agora. Devolve `resolvidos` atualizado.
+export function acompanhar({uso, resolvidos = {}, agora = Date.now() / 1000}) {
+	const [, , ps, rs] = (uso || '').split(' ').map(Number);
+	if (!Number.isFinite(ps) || !(rs > agora)) return resolvidos;
+	const b = resolvidos.base; const dia = diaDe(agora);
+	if (b && b.dia === dia && b.semana === rs && ps >= b.base) return resolvidos;
+	return {...resolvidos, base: {dia, semana: rs, base: ps}};
+}
+
 // `uso` é a linha da statusline: "% da janela de 5h, quando renova, % da
 // semana, quando renova" (ver sidebar/uso.js). `resolvidos` guarda o que já
-// foi decidido: {cinco: janela que renova em, semanal: {semana, ultimo}}.
-// Devolve o alerta que vale agora ({tipo, pct, ...}) ou nada; sem dado da
-// janela, nunca alerta.
+// foi decidido e o ponto de partida do dia: {cinco: janela que renova em,
+// base: ver `acompanhar`, semanal: {semana, dia, ultimo}}. Devolve o alerta
+// que vale agora ({tipo, pct, ...}) ou nada; sem dado da janela, nunca alerta.
 export function avaliar({uso, config, resolvidos = {}, agora = Date.now() / 1000}) {
 	const [p5, r5, ps, rs] = (uso || '').split(' ').map(Number);
 	if (config.cinco.ligado && Number.isFinite(p5) && r5 > agora) {
@@ -48,14 +63,18 @@ export function avaliar({uso, config, resolvidos = {}, agora = Date.now() / 1000
 		if (p5 > config.cinco.pct && gastos >= 0 && gastos < config.cinco.min && Math.abs((resolvidos.cinco ?? 0) - r5) > 120) return {tipo: 'cinco', pct: Math.round(p5), minutos: Math.round(gastos), janela: r5};
 	}
 	if (config.semanal.ligado && Number.isFinite(ps) && rs > agora) {
-		const degrau = Math.floor(ps / config.semanal.passo) * config.semanal.passo;
-		const feito = resolvidos.semanal?.semana === rs ? resolvidos.semanal.ultimo : 0;
-		if (degrau >= config.semanal.passo && degrau > feito) return {tipo: 'semanal', pct: Math.round(ps), degrau, semana: rs};
+		const dia = diaDe(agora);
+		const {base} = acompanhar({uso, resolvidos, agora}).base;
+		const gasto = ps - base;
+		const degrau = Math.floor(gasto / config.semanal.passo) * config.semanal.passo;
+		const r = resolvidos.semanal;
+		const feito = r?.semana === rs && r.dia === dia ? r.ultimo : 0;
+		if (degrau >= config.semanal.passo && degrau > feito) return {tipo: 'semanal', pct: Math.round(ps), degrau, gasto: Math.round(gasto), semana: rs, dia};
 	}
 }
 
 // O que fica registrado quando o usuário decide (continuar ou parar).
 export function resolver(resolvidos, alerta) {
 	if (alerta.tipo === 'cinco') return {...resolvidos, cinco: alerta.janela};
-	return {...resolvidos, semanal: {semana: alerta.semana, ultimo: alerta.degrau}};
+	return {...resolvidos, semanal: {semana: alerta.semana, dia: alerta.dia, ultimo: alerta.degrau}};
 }
