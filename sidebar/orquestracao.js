@@ -27,5 +27,5 @@ export function definir(pasta, ligada) {
 }
 
 // Papéis que o orquestrador marca no pane de cada agente (`tmux set -p @papel`).
-export const papeis = {planeja: 'Planeja', executa: 'Executa', revisa: 'Revisa'};
+export const papeis = {planeja: 'Planeja', executa: 'Executa', revisa: 'Revisa', avalia: 'Avalia'};
 export const papel = valor => (Object.hasOwn(papeis, valor) ? valor : '');

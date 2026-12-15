@@ -119,7 +119,7 @@ A engrenagem no canto inferior esquerdo da barra lateral abre as configurações
 
 Agentes abertos por um orquestrador aparecem na lista como conversas, com o papel, e num painel de fluxo acima do terminal, em colunas de quem delegou a quem, com status e modelo de cada um. Clicar num agente abre a conversa dele. Para isso, o orquestrador abre cada agente numa sessão do tmux do hive (o `$TMUX` dentro de uma conversa aponta para ele) rodando `bin/conversa`, ou marca um pane próprio com `@conversa`, repassando com `-e` o ambiente que toda conversa já tem (`HIVE`, `HIVE_GUI`, `HIVE_ROOT`, `HIVE_NODE`, `HIVE_CLAUDE`, `HIVE_IA`, `HIVE_MODELO`), e informa no pane:
 
-- `@papel`: `planeja`, `executa` ou `revisa`;
+- `@papel`: `planeja`, `executa`, `revisa` ou `avalia` (a eval pass^k depois do review, em coluna própria no painel de fluxo, com o `@titulo` do agente no card);
 - `@de`: o id do pane (`%3`) do agente que delegou a este.
 
 Detalhes para quem escreve o orquestrador:

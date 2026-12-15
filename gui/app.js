@@ -59,7 +59,7 @@ const action = (acao, extra = {}) => api('action', {acao, ...extra}).catch(error
 const current = () => state?.conversas.find(c => c.id === state.ativa);
 const agentInfo = id => state?.agentes.find(a => a.id === id);
 const folderName = path => path?.split('/').filter(Boolean).at(-1) || '/';
-const roleNames = {planeja: 'Planeja', executa: 'Executa', revisa: 'Revisa'};
+const roleNames = {planeja: 'Planeja', executa: 'Executa', revisa: 'Revisa', avalia: 'Avalia'};
 const statusNames = {trabalhando: 'Trabalhando', esperando: 'Aguardando você', pronto: 'Pronto'};
 function duration(since) { if (!since) return ''; const sec = Math.max(0, Date.now() / 1000 - since); return sec < 3600 ? `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}` : sec < 86400 ? `${Math.floor(sec / 3600)}h` : `${Math.floor(sec / 86400)}d`; }
 
@@ -113,7 +113,9 @@ function renderFlow() {
   $('flow').hidden = !nodes.length || flowFechados.has(flowRaiz); if (!nodes.length) return;
   const depth = new Map();
   const level = c => { if (depth.has(c.id)) return depth.get(c.id); depth.set(c.id, 0); const parent = c.de && nodes.find(o => o.id === c.de); const d = parent ? level(parent) + 1 : 0; depth.set(c.id, d); return d; };
-  const columns = []; for (const c of nodes) (columns[level(c)] ||= []).push(c);
+  // A eval roda depois do review: fica numa coluna própria, depois de todas as outras.
+  const ultima = Math.max(-1, ...nodes.filter(c => c.papel !== 'avalia').map(level));
+  const columns = []; for (const c of nodes) (columns[c.papel === 'avalia' ? ultima + 1 : level(c)] ||= []).push(c);
   const track = $('flow-track'); const rolagem = track.scrollLeft, rolagemY = track.scrollTop; const foco = document.activeElement?.closest?.('.flow-node')?.dataset.id; track.replaceChildren(); const inner = el('div', 'flow-inner'); track.append(inner);
   columns.filter(Boolean).forEach((group, i) => {
     if (i) { const link = el('div', `flow-link${group.some(c => c.status === 'trabalhando') ? ' busy' : ''}`); link.setAttribute('aria-hidden', 'true'); link.append(glyph('arrow')); inner.append(link); }
@@ -122,6 +124,7 @@ function renderFlow() {
       const node = el('button', `flow-node ${c.agente}${c.id === state.ativa ? ' active' : ''}`); node.type = 'button'; node.dataset.id = c.id;
       node.title = `${c.titulo} · ${agentInfo(c.agente)?.nome} · ${c.pasta}`;
       const text = el('span', 'flow-text'); text.append(el('strong', '', roleNames[c.papel] || agentInfo(c.agente)?.nome), el('small', '', c.modelo || agentInfo(c.agente)?.nome || ''));
+      if (c.papel === 'avalia' && c.titulo) text.append(el('small', 'flow-from', c.titulo)); // o título traz qual eval é e o andamento
       const parent = c.de && state.conversas.find(o => o.id === c.de); if (parent) text.append(el('small', 'flow-from', `delegado por ${roleNames[parent.papel] || agentInfo(parent.agente)?.nome}`));
       const status = el('span', 'flow-status'); status.append(el('span', `small-status ${c.status}`), el('span', '', statusNames[c.status] || 'Aberta'), el('time', '', duration(c.desde)));
       node.append(glyph(c.agente, `flow-avatar ${c.agente}`), text, status); node.addEventListener('click', () => action('selecionar', {id: c.id})); column.append(node);
