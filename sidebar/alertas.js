@@ -50,7 +50,7 @@ export function acompanhar({uso, resolvidos = {}, agora = Date.now() / 1000}) {
 	if (b && b.dia === dia && b.semana === rs && ps >= b.ultima) return b.ultima === ps ? resolvidos : {...resolvidos, base: {...b, ultima: ps}};
 	// Ponto de partida novo: o que já foi decidido no ponto antigo deixa de valer.
 	const {semanal, ...resto} = resolvidos;
-	return {...resto, base: {dia, semana: rs, base: ps, ultima: ps}};
+	return {...resto, base: {dia, semana: rs, base: ps, ultima: ps, gen: (b?.gen ?? 0) + 1}};
 }
 
 // `uso` é a linha da statusline: "% da janela de 5h, quando renova, % da
@@ -67,16 +67,18 @@ export function avaliar({uso, config, resolvidos = {}, agora = Date.now() / 1000
 	if (config.semanal.ligado && Number.isFinite(ps) && rs > agora) {
 		const dia = diaDe(agora);
 		const atual = acompanhar({uso, resolvidos, agora}); const {base} = atual.base;
-		const gasto = ps - base;
+		const gasto = Math.round((ps - base) * 1e6) / 1e6; // evita 32,3 - 12,3 = 19,999...
 		const degrau = Math.floor(gasto / config.semanal.passo) * config.semanal.passo;
 		const r = atual.semanal;
 		const feito = r?.semana === rs && r.dia === dia ? r.ultimo : 0;
-		if (degrau >= config.semanal.passo && degrau > feito) return {tipo: 'semanal', pct: Math.round(ps), degrau, gasto: Math.round(gasto), semana: rs, dia};
+		if (degrau >= config.semanal.passo && degrau > feito) return {tipo: 'semanal', pct: Math.round(ps), degrau, gasto: Math.round(gasto), semana: rs, dia, gen: atual.base.gen};
 	}
 }
 
 // O que fica registrado quando o usuário decide (continuar ou parar).
 export function resolver(resolvidos, alerta) {
 	if (alerta.tipo === 'cinco') return {...resolvidos, cinco: alerta.janela};
+	// Decisão de um ponto de partida que já foi refeito não vale.
+	if (alerta.gen !== resolvidos.base?.gen) return resolvidos;
 	return {...resolvidos, semanal: {semana: alerta.semana, dia: alerta.dia, ultimo: alerta.degrau}};
 }

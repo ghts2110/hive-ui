@@ -111,3 +111,14 @@ test('semanal: queda depois de um alerta ou abaixo da última leitura recalcula 
 	assert.equal(resolvidos.semanal, undefined);
 	assert.equal(avaliar({uso: u(35), config: ligado, resolvidos, agora}).degrau, 20);
 });
+
+test('semanal: decisão de alerta de ponto de partida antigo é ignorada e decimais não escapam da fatia', () => {
+	const semana = agora + 86400;
+	const u = ps => `0 ${agora + 3600} ${ps} ${semana}`;
+	let resolvidos = acompanhar({uso: u(10), agora});
+	const alerta = avaliar({uso: u(30), config: ligado, resolvidos, agora});
+	resolvidos = acompanhar({uso: u(5), resolvidos, agora});
+	assert.equal(resolver(resolvidos, alerta).semanal, undefined);
+	resolvidos = acompanhar({uso: u(12.3), resolvidos, agora});
+	assert.equal(avaliar({uso: u(32.3), config: ligado, resolvidos, agora}).degrau, 20);
+});
