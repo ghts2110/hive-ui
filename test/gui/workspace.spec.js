@@ -371,6 +371,14 @@ test('engrenagem liga a orquestração no repositório e o fluxo mostra os agent
 	await expect(page.locator('#flow-state')).toHaveCount(0);
 	await expect.poll(async () => (await page.locator('.role-chip').allTextContents()).sort()).toEqual(['Executa', 'Planeja', 'Revisa']);
 	await expect(page.locator('.flow-col')).toHaveCount(3);
+	// Eval: coluna própria depois de Revisa, mesmo delegada pelo executor; some junto com o agente.
+	abrir('orq-avalia', 'claude', 'avalia', executor, 'Eval pass^3 · 2/3');
+	await expect(page.locator('.flow-col')).toHaveCount(4);
+	await expect(page.locator('.flow-col').nth(3)).toContainText('Eval pass^3 · 2/3');
+	await expect(page.locator('.flow-link')).toHaveCount(3);
+	if (process.env.HIVE_SHOT_AVALIA) await page.screenshot({path: process.env.HIVE_SHOT_AVALIA});
+	tmux('kill-session', '-t', '=orq-avalia');
+	await expect(page.locator('.flow-col')).toHaveCount(3);
 	// O Codex marcado na mão fica com o título padrão do pane: vale o @titulo do orquestrador.
 	await expect(page.locator('.conversation-card', {hasText: 'Agente revisa'})).toHaveCount(1);
 	await page.locator('.flow-node', {hasText: 'Revisa'}).click();

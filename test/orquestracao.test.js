@@ -42,6 +42,7 @@ test('fora de um repositório não liga nada', t => {
 
 test('só aceita os papéis conhecidos', () => {
 	assert.equal(papel('revisa'), 'revisa');
+	assert.equal(papel('avalia'), 'avalia');
 	assert.equal(papel('constructor'), '');
 	assert.equal(papel(undefined), '');
 });
