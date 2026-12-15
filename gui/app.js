@@ -115,7 +115,7 @@ function renderFlow() {
   const level = c => { if (depth.has(c.id)) return depth.get(c.id); depth.set(c.id, 0); const parent = c.de && nodes.find(o => o.id === c.de); const d = parent ? level(parent) + 1 : 0; depth.set(c.id, d); return d; };
   // A eval roda depois do review: fica numa coluna própria, depois de todas as outras.
   const ultima = Math.max(-1, ...nodes.filter(c => c.papel !== 'avalia').map(level));
-  const columns = []; for (const c of nodes) (columns[c.papel === 'avalia' ? Math.max(level(c), ultima + 1) : level(c)] ||= []).push(c);
+  const columns = []; for (const c of nodes) (columns[c.papel === 'avalia' ? ultima + 1 : level(c)] ||= []).push(c);
   const track = $('flow-track'); const rolagem = track.scrollLeft, rolagemY = track.scrollTop; const foco = document.activeElement?.closest?.('.flow-node')?.dataset.id; track.replaceChildren(); const inner = el('div', 'flow-inner'); track.append(inner);
   columns.filter(Boolean).forEach((group, i) => {
     if (i) { const link = el('div', `flow-link${group.some(c => c.status === 'trabalhando') ? ' busy' : ''}`); link.setAttribute('aria-hidden', 'true'); link.append(glyph('arrow')); inner.append(link); }
