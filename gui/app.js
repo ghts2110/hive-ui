@@ -163,8 +163,8 @@ function renderAlertSettings() {
       sliderField('Gasto acima de', `Gasto acima de, janela de 5h, ${a.nome}`, value.cinco.pct, 1, 99, n => `${n}%`, n => { value.cinco.pct = n; save(); }),
       sliderField('Em menos de', `Em menos de, janela de 5h, ${a.nome}`, value.cinco.min, 5, 299, minutesText, n => { value.cinco.min = n; save(); }),
     ]));
-    col.append(alertRule('Limite semanal', 'Avisa a cada fatia gasta do limite', `Alerta semanal, ${a.nome}`, value.semanal.ligado, on => { value.semanal.ligado = on; save(); }, [
-      sliderField('Avisar a cada', `Avisar a cada, limite semanal, ${a.nome}`, value.semanal.passo, 1, 100, n => `${n}%`, n => { value.semanal.passo = n; save(); }),
+    col.append(alertRule('Limite semanal', 'Avisa a cada fatia gasta do limite no dia', `Alerta semanal, ${a.nome}`, value.semanal.ligado, on => { value.semanal.ligado = on; save(); }, [
+      sliderField('Avisar a cada', `Avisar a cada, limite semanal no dia, ${a.nome}`, value.semanal.passo, 1, 100, n => `${n}%`, n => { value.semanal.passo = n; save(); }),
     ]));
     $('alert-settings').append(col);
   }
@@ -176,7 +176,7 @@ function renderAlert() {
   if (!a) { shownAlert = null; if (dialog.open) dialog.close(); return; }
   if (dialog.open && shownAlert === a.id) return;
   shownAlert = a.id;
-  const gastos = a.tipo === 'cinco' ? `${a.pct}% da janela de 5h em ${Math.floor(a.minutos / 60)}h${String(a.minutos % 60).padStart(2, '0')}` : `${a.pct}% do limite semanal`;
+  const gastos = a.tipo === 'cinco' ? `${a.pct}% da janela de 5h em ${Math.floor(a.minutos / 60)}h${String(a.minutos % 60).padStart(2, '0')}` : `${a.gasto}% do limite semanal hoje (${a.pct}% no total)`;
   $('alert-title').textContent = `Você já gastou ${gastos}.`;
   $('alert-text').textContent = `${a.criando ? `A nova conversa do ${a.nome} só começa se você continuar. ` : ''}${a.pausado ? `O que o ${a.nome} está executando ficou pausado.` : `Não foi possível pausar o que o ${a.nome} executa.`} Quer continuar ou parar?`;
   if (!dialog.open) dialog.showModal(); $('alert-continue').focus();
